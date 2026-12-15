@@ -1,0 +1,54 @@
+program ::= command*
+
+command ::= axiom | check | eval | definition | inductive | import
+
+axiom      ::= "Axiom" identifier+ ":" expr "."
+check      ::= "Check" expr "."
+eval       ::= "Eval" expr "."
+definition ::= "Definition" identifier param* type-ann? ":=" expr "."
+inductive  ::= "Inductive" identifier param* ":" expr (":=" constructor+)? "."
+import     ::= "Import" identifier "."
+
+constructor ::= "|" identifier param* ":" expr
+
+expr   ::= binder type-ann?
+binder ::= fun | pi | arrow
+
+fun   ::= "fun" param+ "=>" binder
+pi    ::= "forall" param+ "," binder
+arrow ::= app ("->" binder)?
+
+app ::= term arg*
+arg ::= term | "{" expr "}" | "{" identifier "=" expr "}"
+
+term ::= univ | hole | match | paren | identifier
+
+univ  ::= "Type"
+hole  ::= "?[A-Za-z0-9_]+" | "?"
+paren ::= "(" expr ")"
+
+match         ::= "match" expr as-clause? in-clause? return-clause? "with" match-case* "end"
+as-clause     ::= "as" binder-name
+in-clause     ::= "in" identifier binder-name*
+return-clause ::= "return" expr
+match-case    ::= "|" pattern "=>" expr
+
+pattern ::= identifier pat-arg*
+          | "_"
+          | "(" pattern ")"
+
+pat-arg ::= "_"
+          | identifier
+          | "(" pattern ")"
+          | "{" pattern "}"
+          | "{" identifier "=" pattern "}"
+
+param ::= "(" binder-name+ type-ann? ")"
+        | "{" binder-name+ type-ann? "}"
+        | binder-name
+
+binder-name ::= identifier | "_"
+
+type-ann ::= ":" expr
+
+identifier ::= "[A-Za-z_][A-Za-z0-9_]*"

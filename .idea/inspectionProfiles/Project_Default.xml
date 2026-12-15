@@ -5,7 +5,7 @@
     <inspection_tool class="ClassCanBeRecord" enabled="true" level="WEAK WARNING" enabled_by_default="true">
       <option name="myIgnoredAnnotations">
         <list>
-          <option value="club.doki7.petrel.ann.ObjectIdentity" />
+          <option value="club.doki7.adze.ann.ObjectIdentity" />
           <option value="io.micronaut.*" />
           <option value="jakarta.*" />
           <option value="javax.*" />
@@ -30,6 +30,7 @@
       </option>
       <option name="myCustomValuesEnabled" value="true" />
     </inspection_tool>
+    <inspection_tool class="JavaModuleNaming" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="RedundantLabeledSwitchRuleCodeBlock" enabled="false" level="WARNING" enabled_by_default="false" />
     <inspection_tool class="TestOnlyProblems" enabled="true" level="WARNING" enabled_by_default="true" />
   </profile>
