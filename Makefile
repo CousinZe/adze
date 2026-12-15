@@ -41,7 +41,7 @@ MODULES := common ch01
 common_JMOD := club.doki7.adze.common
 common_PKG  := club.doki7.adze
 common_DEPS :=
-common_LIBS := annotations
+common_LIBS := annotations kala
 
 ch01_JMOD := club.doki7.adze.ch01
 ch01_PKG  := club.doki7.adze.ch01

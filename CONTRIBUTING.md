@@ -9,6 +9,13 @@
 - Prefer modern Java features like `record`, `sealed interface`, and `switch` expressions.
 - Don't write obvious tautology tests. Tests should only cover computational, sorting, or state transition logic.
 
+### Class field sorting
+
+- public > internal > protected > private
+- locally-defined > inherited (@Override)
+- production code > test only (@TestOnly)
+- non-static > static
+
 ### Indentation and alignment
 
 - Single-line declarations: Use K&R style, with `{` at the end of the line.
@@ -26,7 +33,7 @@
 ### Comments and Documentation
 
 - Language: English (British)
-- Syntax: JavaDoc, Markdown style (`///`), but type and member links still use `{@link ...}` syntax.
+- Syntax: JavaDoc, Markdown style (`///`), but Java entity links still use `{@link ...}` syntax.
 
 ### Git operations
 
