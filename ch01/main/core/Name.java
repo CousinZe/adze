@@ -4,8 +4,6 @@ import club.doki7.adze.ann.ObjectIdentity;
 import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.TextUtil;
 
-import java.util.List;
-
 
 @PreferFactory({"free", "bound", "konst"})
 public sealed interface Name {
@@ -46,19 +44,10 @@ public sealed interface Name {
         }
     }
 
-    record Const(String name, List<String> quals) implements Name {
+    record Const(String name) implements Name {
         @Override
         public String toString() {
-            if (quals.isEmpty()) {
-                return name;
-            } else {
-                StringBuilder sb = new StringBuilder();
-                for (String qual : quals) {
-                    sb.append(qual).append('.');
-                }
-                sb.append(name);
-                return sb.toString();
-            }
+            return name;
         }
     }
 
@@ -74,7 +63,7 @@ public sealed interface Name {
         }
     }
 
-    static Name.Const konst(String name, List<String> quals) {
-        return new Name.Const(name, quals);
+    static Name.Const konst(String name) {
+        return new Name.Const(name);
     }
 }
