@@ -1,0 +1,45 @@
+program ::= command*
+
+command ::= axiom | check | eval | definition | inductive | import
+
+axiom ::= "Axiom" identifier+ ":" expr "."
+
+check ::= "Check" expr "."
+
+eval ::= "Eval" expr "."
+
+definition ::= "Definition" identifier param* ":" expr ":=" expr "."
+
+inductive ::= "Inductive" identifier param* ":" expr ":=" constructor+ "."
+
+import ::= "Import" identifier "."
+
+expr ::= fun | pi | ann
+
+constructor ::= "|" identifier param* ":" expr
+
+fun ::= "fun" param+ "=>" expr
+
+pi ::= "forall" param "," expr
+
+ann ::= arrow type-ann?
+
+arrow ::= term ("->" arrow)?
+
+term ::= univ | hole | match | paren | identifier
+
+univ ::= "Type"
+
+hole ::= "?"identifier
+
+match ::= "match" expr "with" match-case+ "end"
+
+match-case ::= "|" pattern "=>" expr
+
+paren ::= "(" expr ")"
+
+param ::= "(" identifier type-ann? ")"
+          | "{" identifier type-ann? "}"
+          | identifier
+
+type-ann ::= ":" expr
