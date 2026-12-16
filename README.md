@@ -1,1 +1,3 @@
-= Adze: “霹雳-12” 教学型依值类型程序设计语言
+# Adze: "Project-PL12" Pedagogical Dependently Typed Programming Language
+
+
