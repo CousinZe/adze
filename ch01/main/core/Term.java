@@ -14,15 +14,14 @@ import java.util.Objects;
 
 
 /// Core terms in locally nameless representation.
-///
-/// @apiNote
-///
-/// {@link Object#equals} and {@link Object#hashCode} of every term implement **syntactic
-/// α-equivalence**: source locations (`loc`) and binder names (`varName`) are ignored,
-/// whilst bound variables are compared by de Bruijn index and free variables by object identity.
-/// This deliberately departs from the default `contract` contract, which compares all components.
 @PreferFactory({"var", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
+    /// A binder term binds a variable of specific type in its body.
+    ///
+    /// There are basically two kinds of binders: lambda abstractions and dependent function types
+    /// (Π-types or forall-types). Locally nameless representation operations manipulates these
+    /// two kinds of binders in similar ways: bind a variable of specific type in the context,
+    /// opens the body with the newly bound variable, and then operate on the opened body.
     sealed interface Binder<T extends Binder<T>> extends Term permits Lam, Pi {
         String varName();
 
@@ -33,6 +32,11 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         T recreate(String varName, Term type, Term body, SourceLoc loc);
     }
 
+    /// Compare two terms by syntactic α-equivalence.
+    ///
+    /// Bound variables are compared by their de Bruijn indices, free variables by object identity,
+    /// whilst binder names and source locations are ignored. This deliberately departs from the
+    /// default Java `record` contract, which compares all components.
     boolean equals(Object o);
 
     record Var(Name name, SourceLoc loc) implements Term {

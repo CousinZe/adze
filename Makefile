@@ -28,6 +28,9 @@ OUT           ?= out/make
 # auto | always | never; auto colors only when stdout is a TTY and NO_COLOR is unset.
 COLOR         ?= auto
 
+# Assertions are an invariant check here.
+TEST_JAVA_FLAGS ?= -ea
+
 ifeq ($(strip $(OUT)),)
   $(error OUT must not be empty)
 endif
@@ -144,7 +147,8 @@ quiet_cmd_resc_test = CP      $(MOD)/test-resc
                       cp -R $(MOD)/test-resc/. $(OUT)/test-classes/$(MOD)/resc/
 
 quiet_cmd_junit = TEST    $(MOD)
-      cmd_junit = $(JAVA) -cp "$($(MOD)_TEST_CP)" org.junit.platform.console.ConsoleLauncher \
+      cmd_junit = $(JAVA) $(TEST_JAVA_FLAGS) -cp "$($(MOD)_TEST_CP)" \
+                  org.junit.platform.console.ConsoleLauncher \
                   execute $(JUNIT_FLAGS) --scan-class-path "$(OUT)/test-classes/$(MOD)"
 
 quiet_cmd_notest = TEST    no test sources
@@ -282,4 +286,4 @@ help:
 	@echo '  doc        - Generate javadoc in $(DOC_DIR)'
 	@echo '  clean      - Remove $(OUT)'
 	@echo ''
-	@echo 'Variables: V=1 COLOR JAVAC_FLAGS JAVADOC_FLAGS JUNIT_FLAGS JAVA_RELEASE MAIN_CLASS OUT'
+	@echo 'Variables: V=1 COLOR JAVAC_FLAGS JAVADOC_FLAGS JUNIT_FLAGS TEST_JAVA_FLAGS JAVA_RELEASE MAIN_CLASS OUT'

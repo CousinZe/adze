@@ -1,6 +1,7 @@
 package club.doki7.adze.ch01.core;
 
 import club.doki7.adze.ann.Closed;
+import club.doki7.adze.exc.TypeError;
 import club.doki7.adze.util.Pair;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
@@ -9,6 +10,10 @@ import kala.collection.immutable.ImmutableSeq;
 public enum Checker {
     ;
 
+    /// Definitional equality result.
+    ///
+    /// The current {@link DefEq} `enum` is not very funny yet, but we'll add a third member in the
+    /// next part.
     public enum DefEq {
         YES, NO;
 
@@ -17,6 +22,60 @@ public enum Checker {
         }
     }
 
+    public static @Closed Term infer(Context cx, @Closed Term term) throws TypeError {
+        return switch (term) {
+            case Term.Univ _ -> term;
+            case Term.Var(Name.Const name, _) -> cx.expectConst(name).type();
+            case Term.Var(Name.Free name, _) -> cx.expectFree(name).type();
+            case Term.Var(Name.Bound _, _) ->
+                throw new AssertionError("Bound variable in @Closed term: " + term);
+            case Term.App(Term func, ImmutableSeq<Term> args, _) -> {
+                Term funcType = whnf(cx, infer(cx, func));
+                int index = 0;
+                while (funcType instanceof Term.Pi(_, Term type, Term body, _)
+                       && index < args.size())
+                {
+                    Term arg = args.get(index);
+                    check(cx, arg, type);
+                    funcType = whnf(cx, inst(body, arg));
+                    index++;
+                }
+
+                if (index < args.size()) {
+                    throw TypeError.make(String.format("Cannot apply %s to %d more argument(s)",
+                                                       funcType, args.size() - index),
+                                         args.get(index).loc());
+                }
+                yield funcType;
+            }
+            case Term.Lam(String varName, Term type, Term body, _) -> {
+                check(cx, type, Term.UNIV);
+                Name.Free name = Name.free(varName);
+                cx = cx.fork().register(name, type);
+                Term bodyType = close(infer(cx, open(body, name)), name);
+                yield Term.pi(varName, type, bodyType, term.loc());
+            }
+            case Term.Pi(String varName, Term type, Term body, _) -> {
+                check(cx, type, Term.UNIV);
+                Name.Free name = Name.free(varName);
+                cx = cx.fork().register(name, type);
+                check(cx, open(body, name), Term.UNIV);
+                yield Term.UNIV;
+            }
+        };
+    }
+
+    public static void check(Context cx, @Closed Term term, @Closed Term type) throws TypeError {
+        Term actualType = infer(cx, term);
+        if (defEq(cx, actualType, type) == DefEq.NO) {
+            throw TypeError.make(String.format("Type mismatch: expected %s, got %s",
+                                               type, actualType),
+                                 term.loc());
+        }
+    }
+
+    /// Check the definitional equality of two terms in a context using WHNF, with respect to
+    /// η-expansion.
     public static DefEq defEq(Context cx, @Closed Term term1, @Closed Term term2) {
         term1 = whnf(cx, term1);
         term2 = whnf(cx, term2);
@@ -56,6 +115,37 @@ public enum Checker {
                 yield defEq(cxBody, open(binder1.body(), var), open(binder2.body(), var));
             }
             case Pair(Term.Lam(String varName, Term type, Term body, _), Term other) -> {
+                // There are cases that one term is a lambda and the other is not, but they are
+                // still definitionally equal. For example:
+                //
+                //   λx. f x =?= f  (type annotation omitted for brevity)
+                //
+                // obviously holds, but previous Lam-Lam case branch does not cover it. To handle
+                // this, we open the body of the lambda with a fresh free variable, and apply the
+                // other term to the same variable:
+                //
+                //   open(λx. f x, v) ~> f v
+                //   apply(f, v)      ~> f v
+                //
+                // Then it's obvious that:
+                //
+                //   whnf(f v) = whnf(f v)
+                //
+                // And we know that the equation holds. And taking another example that two terms
+                // are not definitionally equal:
+                //
+                //   λ(x : A). f x x =?= f
+                //
+                // We'll see after opening and applying:
+                //
+                //   open(λ(x : A). f x x, v) ~> f v v
+                //   apply(f, v)              ~> f v
+                //
+                // Then it's obvious that:
+                //
+                //   whnf(f v v) != whnf(f v)
+                //
+                // And the equation does not hold.
                 Name.Free var = Name.free(varName);
                 Context cxBody = cx.fork().register(var, type);
                 yield defEq(cxBody,
@@ -67,6 +157,7 @@ public enum Checker {
         };
     }
 
+    /// Computes the weak head normal form.
     public static @Closed Term whnf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Binder<?> _, Term.Univ _ -> term;
@@ -100,6 +191,8 @@ public enum Checker {
         };
     }
 
+    /// Computes the β-normal form: the term obtained by repeatedly contracting β-redexes until
+    /// no more remain.
     public static @Closed Term nf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Univ _ -> term;
