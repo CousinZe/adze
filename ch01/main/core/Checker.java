@@ -72,10 +72,10 @@ public enum Checker {
             case Term.Const(String name, _) -> cx.expectConst(name).type();
             case Term.Local(Term.LocalId id, _) -> cx.expectLocal(id).type();
 
-            // Γ ⊢ f ⇒ ∀(x : A). B      If f is inferred to have type ∀(x : A). B,  (1)
-            // Γ ⊢ a ⇐ A                and a can be checked against A,             (2)
-            // ─────────────────────    ───────────────────────────────────────────────
-            // Γ ⊢ f a ⇒ B[x := a]      then f a is inferred to have type B[x := a].
+            // Γ ⊢ f ⇒ ∀(x : A). B      (1) If f is inferred to have type ∀(x : A). B,
+            // Γ ⊢ a ⇐ A                (2) and a can be checked against A,
+            // ─────────────────────        ────────────────────────────────────────────
+            // Γ ⊢ f a ⇒ B[x := a]          then f a is inferred to have type B[x := a].
             case Term.App(Term func, ImmutableSeq<Term> args, _) -> {
                 Term funcType = whnf(cx, infer(cx, func)); // (1)
                 int index = 0;
@@ -96,12 +96,12 @@ public enum Checker {
                 yield funcType;
             }
 
-            // Γ        ⊢ A ⇐ Type              If A is checked to be a well-formed type,  (1)
-            // Γ, x : A ⊢ b ⇒ B                 and when x : A is added to the context,    (2)
-            //                                  b is inferred to have a well-formed type B,
-            // ─────────────────────────────    ──────────────────────────────────────────────
-            // Γ ⊢ λ(x : A). b ⇒ ∀(x : A). B    then the lambda abstraction λ(x : A). b
-            //                                  is inferred to have type ∀(x : A). B.
+            // Γ        ⊢ A ⇐ Type              (1) If A is checked to be a well-formed type,
+            // Γ, x : A ⊢ b ⇒ B                 (2) and when x : A is added to the context,
+            //                                      b is inferred to have a well-formed type B,
+            // ─────────────────────────────        ───────────────────────────────────────────
+            // Γ ⊢ λ(x : A). b ⇒ ∀(x : A). B        then the lambda abstraction λ(x : A). b
+            //                                      is inferred to have type ∀(x : A). B.
             case Term.Lam(String varName, Term type, Term body, _) -> {
                 check(cx, type, Term.UNIV); // (1)
                 Term.LocalId name = Term.localId(varName);
@@ -110,12 +110,12 @@ public enum Checker {
                 yield Term.pi(varName, type, bodyType, term.loc());
             }
 
-            // Γ        ⊢ A ⇐ Type       If A is checked to be a well-formed type,  (1)
-            // Γ, x : A ⊢ B ⇐ Type       and when x : A is added to the context,    (2)
-            //                           B is checked to be a well-formed type,
-            // ──────────────────────    ──────────────────────────────────────────────
-            // Γ ⊢ ∀(x : A). B ⇒ Type    then the dependent function type ∀(x : A). B
-            //                           is inferred to be a well-formed type.
+            // Γ        ⊢ A ⇐ Type       (1) If A is checked to be a well-formed type,
+            // Γ, x : A ⊢ B ⇐ Type       (2) and when x : A is added to the context,
+            //                               B is checked to be a well-formed type,
+            // ──────────────────────        ────────────────────────────────────────────
+            // Γ ⊢ ∀(x : A). B ⇒ Type        then the dependent function type ∀(x : A). B
+            //                               is inferred to be a well-formed type.
             case Term.Pi(String varName, Term type, Term body, _) -> {
                 check(cx, type, Term.UNIV); // (1)
                 Term.LocalId name = Term.localId(varName);
