@@ -17,40 +17,18 @@ public final class Context {
 
     public Entry expectConst(String name) {
         @Nullable Entry entry = consts.get(name);
-        assert entry != null : "Constant not previously registered in context: " + name;
+        if (entry == null) {
+            throw new IllegalArgumentException("Constant not registered: " + name);
+        }
         return entry;
     }
 
     public Entry expectLocal(Term.LocalId id) {
         @Nullable Entry entry = locals.get(id);
-        assert entry != null : "Local variable not previously registered in context: " + id;
+        if (entry == null) {
+            throw new IllegalArgumentException("Local variable not registered: " + id);
+        }
         return entry;
-    }
-
-    public Context register(String name, @Closed(GLOBAL) Term type) {
-        assert !consts.containsKey(name) : "Constant already registered in context: " + name;
-        consts.put(name, new Entry(type, null));
-        return this;
-    }
-
-    public Context register(String name, @Closed(GLOBAL) Term type,
-                            @Closed(GLOBAL) Term value)
-    {
-        assert !consts.containsKey(name) : "Constant already registered in context: " + name;
-        consts.put(name, new Entry(type, value));
-        return this;
-    }
-
-    public Context register(Term.LocalId id, @Closed Term type) {
-        assert !locals.containsKey(id) : "Local variable already registered in context: " + id;
-        locals = locals.put(id, new Entry(type, null));
-        return this;
-    }
-
-    public Context register(Term.LocalId id, @Closed Term type, @Closed Term value) {
-        assert !locals.containsKey(id) : "Local variable already registered in context: " + id;
-        locals = locals.put(id, new Entry(type, value));
-        return this;
     }
 
     public Context fork() {
@@ -59,6 +37,38 @@ public final class Context {
 
     public static Context make() {
         return new Context();
+    }
+
+    Context register(String name, @Closed(GLOBAL) Term type) {
+        if (consts.containsKey(name)) {
+            throw new IllegalArgumentException("Constant already registered in context: " + name);
+        }
+        consts.put(name, new Entry(type, null));
+        return this;
+    }
+
+    Context register(String name, @Closed(GLOBAL) Term type, @Closed(GLOBAL) Term value) {
+        if (consts.containsKey(name)) {
+            throw new IllegalArgumentException("Constant already registered in context: " + name);
+        }
+        consts.put(name, new Entry(type, value));
+        return this;
+    }
+
+    Context register(Term.LocalId id, @Closed Term type) {
+        if (locals.containsKey(id)) {
+            throw new IllegalArgumentException("Local variable already registered in context: " + id);
+        }
+        locals = locals.put(id, new Entry(type, null));
+        return this;
+    }
+
+    Context register(Term.LocalId id, @Closed Term type, @Closed Term value) {
+        if (locals.containsKey(id)) {
+            throw new IllegalArgumentException("Local variable already registered in context: " + id);
+        }
+        locals = locals.put(id, new Entry(type, value));
+        return this;
     }
 
     private Context() {
