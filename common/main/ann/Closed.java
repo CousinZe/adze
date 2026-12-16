@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
 ///
 /// Default argument-less `@Closed` indicates that the term has no dangling bound variables,
 /// and allows free variables and meta-variables from both local and global contexts.
-@Target(ElementType.TYPE_USE)
+@Target({ElementType.TYPE_USE, ElementType.PARAMETER})
 @Retention(RetentionPolicy.CLASS)
 public @interface Closed {
     /// The scope of free variables allowed in the term.

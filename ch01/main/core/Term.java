@@ -10,10 +10,29 @@ import org.jetbrains.annotations.TestOnly;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 
+/// Core terms in locally nameless representation.
+///
+/// @apiNote
+///
+/// {@link Object#equals} and {@link Object#hashCode} of every term implement **syntactic
+/// α-equivalence**: source locations (`loc`) and binder names (`varName`) are ignored,
+/// whilst bound variables are compared by de Bruijn index and free variables by object identity.
+/// This deliberately departs from the default `contract` contract, which compares all components.
 @PreferFactory({"var", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
+    sealed interface Binder<T extends Binder<T>> extends Term permits Lam, Pi {
+        String varName();
+
+        Term type();
+
+        Term body();
+
+        T recreate(String varName, Term type, Term body, SourceLoc loc);
+    }
+
     record Var(Name name, SourceLoc loc) implements Term {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
@@ -32,6 +51,16 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         @Override
         public String toString() {
             return name.toString();
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Var(Name name1, _) && name.equals(name1);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
         }
     }
 
@@ -67,9 +96,21 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         public String toString() {
             return ToString.toString(new ArrayList<>(), this);
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof App(Term func1, ImmutableSeq<Term> spine1, _)
+                   && func.equals(func1)
+                   && spine.equals(spine1);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(func, spine);
+        }
     }
 
-    record Lam(String varName, Term type, Term body, SourceLoc loc) implements Term {
+    record Lam(String varName, Term type, Term body, SourceLoc loc) implements Binder<Lam> {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append("λ").append(varName).append(":");
@@ -81,12 +122,29 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
 
         @Override
+        public Lam recreate(String varName, Term type, Term body, SourceLoc loc) {
+            return new Lam(varName, type, body, loc);
+        }
+
+        @Override
         public String toString() {
             return ToString.toString(new ArrayList<>(), this);
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Lam(_, Term type1, Term body1, _)
+                   && type.equals(type1)
+                   && body.equals(body1);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(type, body);
+        }
     }
 
-    record Pi(String varName, Term type, Term body, SourceLoc loc) implements Term {
+    record Pi(String varName, Term type, Term body, SourceLoc loc) implements Binder<Pi> {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append("∀").append(varName).append(":");
@@ -98,8 +156,25 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
 
         @Override
+        public Pi recreate(String varName, Term type, Term body, SourceLoc loc) {
+            return new Pi(varName, type, body, loc);
+        }
+
+        @Override
         public String toString() {
             return ToString.toString(new ArrayList<>(), this);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Pi(_, Term type1, Term body1, _)
+                   && type.equals(type1)
+                   && body.equals(body1);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(type, body);
         }
     }
 
@@ -113,21 +188,30 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         public String toString() {
             return "Type";
         }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Univ;
+        }
+
+        @Override
+        public int hashCode() {
+            return Univ.class.hashCode();
+        }
     }
 
     static Var var(Name name, SourceLoc loc) {
         return new Var(name, loc);
     }
 
-    static Term app(Term func, ImmutableSeq<Term> spine) {
-        return func instanceof Term.App(Term func1, ImmutableSeq<Term> spine1, SourceLoc loc)
-            ? new Term.App(func1, spine1.concat(spine), SourceLoc.span(loc, spine.getLast().loc()))
-            : new Term.App(func, spine, SourceLoc.span(func.loc(), spine.getLast().loc()));
+    static Term app(Term func, ImmutableSeq<Term> spine, SourceLoc loc) {
+        return func instanceof Term.App(Term func1, ImmutableSeq<Term> spine1, SourceLoc loc1)
+            ? new Term.App(func1, spine1.concat(spine), loc)
+            : new Term.App(func, spine, loc);
     }
 
-    static Term app(Term func, Term ...spine) {
-        assert spine.length > 0 : "Should not call app with empty spine";
-        return app(func, ImmutableSeq.of(spine));
+    static Term app(Term func, Term arg, SourceLoc loc) {
+        return app(func, ImmutableSeq.of(arg), loc);
     }
 
     static Lam lam(String varName, Term type, Term body, SourceLoc loc) {
@@ -157,5 +241,12 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     @TestOnly
     static Pi pi(String varName, Term type, Term body) {
         return new Pi(varName, type, body, SourceLoc.NIL);
+    }
+
+    @TestOnly
+    static Term app(Term func, Term ...spine) {
+        assert spine.length > 0 : "Should not call app with empty spine";
+        Term lastSpine = spine[spine.length - 1];
+        return app(func, ImmutableSeq.of(spine), SourceLoc.span(func.loc(), lastSpine.loc()));
     }
 }

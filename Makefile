@@ -137,7 +137,7 @@ quiet_cmd_resc = CP      $(MOD)/resc
 quiet_cmd_javac_test = JAVAC   $(MOD)/test
       cmd_javac_test = rm -rf $(OUT)/test-classes/$(MOD) && \
                        $(JAVAC) $(JAVAC_FLAGS) -d $(OUT)/test-classes/$(MOD) \
-                       -cp "$($(MOD)_TEST_CP)" $($(MOD)_TEST_SRCS)
+                       -cp "$($(MOD)_TEST_DEP_CP)" $($(MOD)_TEST_SRCS)
 
 quiet_cmd_resc_test = CP      $(MOD)/test-resc
       cmd_resc_test = mkdir -p $(OUT)/test-classes/$(MOD)/resc && \
@@ -195,9 +195,9 @@ $(1)_TEST_SRCS := $$(call rwildcard,$(1)/test,%.java)
 $(1)_TEST_RESC := $$(call rwildcard,$(1)/test-resc,%)
 $(1)_MP        := $$(call join-path,$$(foreach d,$$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
                   $$(call lib-dirs,$$(call mod-libs,$(1))))
-$(1)_TEST_CP   := $$(call join-path,$$(OUT)/test-classes/$(1) \
-                  $$(foreach d,$(1) $$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
-                  $$(call lib-jars,$$(call mod-libs,$(1))) $$(JUNIT_JAR))
+$(1)_TEST_DEP_CP := $$(call join-path,$$(foreach d,$(1) $$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
+                     $$(call lib-jars,$$(call mod-libs,$(1))) $$(JUNIT_JAR))
+$(1)_TEST_CP     := $$(call join-path,$$(OUT)/test-classes/$(1) $$($(1)_TEST_DEP_CP))
 
 $$(OUT)/stamp/$(1).classes: MOD := $(1)
 $$(OUT)/stamp/$(1).classes: $$($(1)_SRCS) $$($(1)_RESC) \
