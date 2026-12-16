@@ -43,7 +43,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
                 if (idx < 0 || idx >= cx.size()) {
                     sb.append(TextUtil.subscriptNum("D", dbi));
                 } else {
-                    sb.append(cx.get(idx));
+                    sb.append(TextUtil.subscriptNum(cx.get(idx), dbi));
                 }
             } else {
                 sb.append(name);
@@ -231,13 +231,18 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     Univ UNIV = univ(SourceLoc.NIL);
 
     @TestOnly
-    static Var var(Name.Free name) {
-        return var(name, SourceLoc.NIL);
+    static Var var(int dbi) {
+        return var(Name.bound(dbi), SourceLoc.NIL);
     }
 
     @TestOnly
-    static Var var(Name.Const name) {
-        return var(name, SourceLoc.NIL);
+    static Var free(String name) {
+        return var(Name.free(name), SourceLoc.NIL);
+    }
+
+    @TestOnly
+    static Var konst(String varName) {
+        return var(Name.konst(varName), SourceLoc.NIL);
     }
 
     @TestOnly
