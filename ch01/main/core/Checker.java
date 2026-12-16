@@ -141,6 +141,16 @@ public enum Checker {
         };
     }
 
+    /// Computes the βη-normal form: the {@linkplain #nf β-normal form} with every η-redex
+    /// {@linkplain #etaContract contracted}.
+    ///
+    /// Two well-typed terms of the same type are {@linkplain #defEq definitionally equal} iff
+    /// their βη-normal forms are α-equivalent ({@link Term#equals}. Only makes sense for
+    /// well-typed terms; see {@link #etaContract}.
+    public static @Closed Term nfEta(Context cx, @Closed Term term) {
+        return etaContract(nf(cx, term));
+    }
+
     /// Contracts every η-redex `λx:A. f a₁ … aₙ x` (where `x` does not occur in
     /// `f a₁ … aₙ`) to `f a₁ … aₙ`, bottom-up.
     ///
@@ -148,7 +158,7 @@ public enum Checker {
     /// a reference for {@link #defEq}. In a β-normal term every application head is rigid, so
     /// contraction never creates new β-redexes and a single bottom-up pass suffices.
     ///
-    /// Contraction discards the domain annotation `A`, so the result is only meaningful
+    /// Contraction discards the domain annotation `A`, so the result only makes sense
     /// for well-typed terms.
     public static @Closed Term etaContract(@Closed Term term) {
         return switch (term) {

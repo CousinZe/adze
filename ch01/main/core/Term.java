@@ -33,6 +33,8 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         T recreate(String varName, Term type, Term body, SourceLoc loc);
     }
 
+    boolean equals(Object o);
+
     record Var(Name name, SourceLoc loc) implements Term {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
@@ -113,9 +115,9 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     record Lam(String varName, Term type, Term body, SourceLoc loc) implements Binder<Lam> {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
-            sb.append("λ").append(varName).append(":");
+            sb.append("λ(").append(varName).append(" : ");
             type.toString(cx, sb);
-            sb.append(". ");
+            sb.append("). ");
             cx.add(varName);
             body.toString(cx, sb);
             cx.removeLast();
@@ -147,9 +149,9 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     record Pi(String varName, Term type, Term body, SourceLoc loc) implements Binder<Pi> {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
-            sb.append("∀").append(varName).append(":");
+            sb.append("∀(").append(varName).append(" : ");
             type.toString(cx, sb);
-            sb.append(". ");
+            sb.append("). ");
             cx.add(varName);
             body.toString(cx, sb);
             cx.removeLast();
@@ -229,8 +231,18 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     Univ UNIV = univ(SourceLoc.NIL);
 
     @TestOnly
-    static Var var(Name name) {
-        return new Var(name, SourceLoc.NIL);
+    static Var var(Name.Free name) {
+        return var(name, SourceLoc.NIL);
+    }
+
+    @TestOnly
+    static Var var(Name.Const name) {
+        return var(name, SourceLoc.NIL);
+    }
+
+    @TestOnly
+    static Var bound(int dbi) {
+        return var(Name.bound(dbi), SourceLoc.NIL);
     }
 
     @TestOnly
