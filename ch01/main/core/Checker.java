@@ -25,9 +25,9 @@ public enum Checker {
     public static @Closed Term infer(Context cx, @Closed Term term) throws TypeError {
         return switch (term) {
             case Term.Univ _ -> term;
-            case Term.Var(Name.Const name, _) -> cx.expectConst(name).type();
-            case Term.Var(Name.Free name, _) -> cx.expectFree(name).type();
-            case Term.Var(Name.Bound _, _) ->
+            case Term.Const(String name, _) -> cx.expectConst(name).type();
+            case Term.Local(Term.LocalId id, _) -> cx.expectLocal(id).type();
+            case Term.Bound _ ->
                 throw new AssertionError("Bound variable in @Closed term: " + term);
             case Term.App(Term func, ImmutableSeq<Term> args, _) -> {
                 Term funcType = whnf(cx, infer(cx, func));
@@ -50,14 +50,14 @@ public enum Checker {
             }
             case Term.Lam(String varName, Term type, Term body, _) -> {
                 check(cx, type, Term.UNIV);
-                Name.Free name = Name.free(varName);
+                Term.LocalId name = Term.localId(varName);
                 cx = cx.fork().register(name, type);
                 Term bodyType = close(infer(cx, open(body, name)), name);
                 yield Term.pi(varName, type, bodyType, term.loc());
             }
             case Term.Pi(String varName, Term type, Term body, _) -> {
                 check(cx, type, Term.UNIV);
-                Name.Free name = Name.free(varName);
+                Term.LocalId name = Term.localId(varName);
                 cx = cx.fork().register(name, type);
                 check(cx, open(body, name), Term.UNIV);
                 yield Term.UNIV;
@@ -82,10 +82,10 @@ public enum Checker {
 
         return switch (Pair.of(term1, term2)) {
             case Pair(Term.Univ _, Term.Univ _) -> DefEq.YES;
-            case Pair(Term.Var(Name name1, _), Term.Var(Name name2, _)) -> {
-                assert !(name1 instanceof Name.Bound) : "Bound variable in @Closed term: " + term1;
-                assert !(name2 instanceof Name.Bound) : "Bound variable in @Closed term: " + term2;
-                yield DefEq.from(name1.equals(name2));
+            case Pair(Term.Var var1, Term.Var var2) -> {
+                assert !(var1 instanceof Term.Bound) : "Bound variable in @Closed term: " + term1;
+                assert !(var2 instanceof Term.Bound) : "Bound variable in @Closed term: " + term2;
+                yield DefEq.from(var1.equals(var2));
             }
             case Pair(Term.App(Term func1, ImmutableSeq<Term> spine1, _),
                       Term.App(Term func2, ImmutableSeq<Term> spine2, _)) -> {
@@ -110,7 +110,7 @@ public enum Checker {
                     yield DefEq.NO;
                 }
 
-                Name.Free var = Name.free(binder1.varName());
+                Term.LocalId var = Term.localId(binder1.varName());
                 Context cxBody = cx.fork().register(var, binder1.type());
                 yield defEq(cxBody, open(binder1.body(), var), open(binder2.body(), var));
             }
@@ -146,11 +146,11 @@ public enum Checker {
                 //   whnf(f v v) != whnf(f v)
                 //
                 // And the equation does not hold.
-                Name.Free var = Name.free(varName);
+                Term.LocalId var = Term.localId(varName);
                 Context cxBody = cx.fork().register(var, type);
                 yield defEq(cxBody,
                             open(body, var),
-                            Term.app(other, Term.var(var, other.loc()), other.loc()));
+                            Term.app(other, Term.local(var, other.loc()), other.loc()));
             }
             case Pair(Term other, Term.Lam lam) -> defEq(cx, lam, other);
             default -> DefEq.NO;
@@ -161,15 +161,15 @@ public enum Checker {
     public static @Closed Term whnf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Binder<?> _, Term.Univ _ -> term;
-            case Term.Var(Name.Free name, _) -> {
-                Context.Entry entry = cx.expectFree(name);
+            case Term.Local(Term.LocalId id, _) -> {
+                Context.Entry entry = cx.expectLocal(id);
                 if (entry.value() == null) {
                     yield term;
                 } else {
                     yield whnf(cx, entry.value());
                 }
             }
-            case Term.Var(Name.Const name, _) -> {
+            case Term.Const(String name, _) -> {
                 Context.Entry entry = cx.expectConst(name);
                 if (entry.value() == null) {
                     yield term;
@@ -177,7 +177,7 @@ public enum Checker {
                     yield whnf(cx, entry.value());
                 }
             }
-            case Term.Var(Name.Bound _, _) ->
+            case Term.Bound _ ->
                 throw new AssertionError("Bound variable in @Closed term: " + term);
             case Term.App(Term func, ImmutableSeq<Term> args, SourceLoc loc) -> {
                 Term head = whnf(cx, func);
@@ -196,15 +196,15 @@ public enum Checker {
     public static @Closed Term nf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Univ _ -> term;
-            case Term.Var(Name.Free name, _) -> {
-                Context.Entry entry = cx.expectFree(name);
+            case Term.Local(Term.LocalId id, _) -> {
+                Context.Entry entry = cx.expectLocal(id);
                 if (entry.value() == null) {
                     yield term;
                 } else {
                     yield nf(cx, entry.value());
                 }
             }
-            case Term.Var(Name.Const name, _) -> {
+            case Term.Const(String name, _) -> {
                 Context.Entry entry = cx.expectConst(name);
                 if (entry.value() == null) {
                     yield term;
@@ -212,7 +212,7 @@ public enum Checker {
                     yield nf(cx, entry.value());
                 }
             }
-            case Term.Var(Name.Bound _, _) ->
+            case Term.Bound _ ->
                 throw new AssertionError("Bound variable in @Closed term: " + term);
             case Term.App(Term func, ImmutableSeq<Term> args, SourceLoc loc) -> {
                 Term iter = nf(cx, func);
@@ -226,7 +226,7 @@ public enum Checker {
             }
             case Term.Binder<?> binder -> {
                 Term newType = nf(cx, binder.type());
-                Name.Free var = Name.free(binder.varName());
+                Term.LocalId var = Term.localId(binder.varName());
                 Context cxBody = cx.fork().register(var, newType);
                 Term newBody = close(nf(cxBody, open(binder.body(), var)), var);
                 yield binder.recreate(binder.varName(), newType, newBody, binder.loc());
@@ -260,13 +260,13 @@ public enum Checker {
                 Term.app(etaContract(func), args.map(Checker::etaContract), loc);
             case Term.Binder<?> binder -> {
                 Term newType = etaContract(binder.type());
-                Name.Free var = Name.free(binder.varName());
+                Term.LocalId var = Term.localId(binder.varName());
                 Term newBody = etaContract(open(binder.body(), var));
                 if (binder instanceof Term.Lam
                     && newBody instanceof Term.App(Term func,
                                                    ImmutableSeq<Term> args,
                                                    SourceLoc loc)
-                    && args.getLast() instanceof Term.Var(Name.Free last, _)
+                    && args.getLast() instanceof Term.Local(Term.LocalId last, _)
                     && last == var)
                 {
                     Term rest = args.size() == 1
@@ -281,14 +281,14 @@ public enum Checker {
         };
     }
 
-    private static boolean occurs(Term term, Name.Free name) {
+    private static boolean occurs(Term term, Term.LocalId id) {
         return switch (term) {
-            case Term.Var(Name name1, _) -> name1 == name;
-            case Term.Univ _ -> false;
+            case Term.Local(Term.LocalId id1, _) -> id1 == id;
+            case Term.Const _, Term.Bound _, Term.Univ _ -> false;
             case Term.App(Term func, ImmutableSeq<Term> args, _) ->
-                occurs(func, name) || args.anyMatch(arg -> occurs(arg, name));
+                occurs(func, id) || args.anyMatch(arg -> occurs(arg, id));
             case Term.Binder<?> binder ->
-                occurs(binder.type(), name) || occurs(binder.body(), name);
+                occurs(binder.type(), id) || occurs(binder.body(), id);
         };
     }
 
@@ -306,20 +306,20 @@ public enum Checker {
         return subst(term, pred, trans, 0);
     }
 
-    public static @Closed Term open(@Closed Term term, Name.Free name) {
-        SubstPred pred = (var, depth) -> var.name() instanceof Name.Bound(int dbi) && dbi == depth;
-        SubstTransform trans = (var, _) -> Term.var(name, var.loc());
+    public static @Closed Term open(@Closed Term term, Term.LocalId id) {
+        SubstPred pred = (var, depth) -> var instanceof Term.Bound(int dbi, _) && dbi == depth;
+        SubstTransform trans = (var, _) -> Term.local(id, var.loc());
         return subst(term, pred, trans);
     }
 
-    public static @Closed Term close(@Closed Term term, Name.Free name) {
-        SubstPred pred = (var, _) -> var.name() instanceof Name.Free name1 && name1 == name;
-        SubstTransform trans = (var, depth) -> Term.var(Name.bound(depth), var.loc());
+    public static @Closed Term close(@Closed Term term, Term.LocalId id) {
+        SubstPred pred = (var, _) -> var instanceof Term.Local(Term.LocalId id1, _) && id1 == id;
+        SubstTransform trans = (var, depth) -> Term.bound(depth, var.loc());
         return subst(term, pred, trans);
     }
 
     public static @Closed Term inst(Term body, @Closed Term image) {
-        SubstPred pred = (var, depth) -> var.name() instanceof Name.Bound(int dbi) && dbi == depth;
+        SubstPred pred = (var, depth) -> var instanceof Term.Bound(int dbi, _) && dbi == depth;
         SubstTransform trans = (_, _) -> image;
         return subst(body, pred, trans);
     }

@@ -52,6 +52,7 @@ ch01_DEPS := common
 ch01_LIBS := kala
 
 TEST_LIBS := junit
+TEST_READS := org.junit.jupiter.api org.junit.jupiter.params
 # `requires static` only; excluded from fat-jar.
 STATIC_LIBS := annotations
 
@@ -123,8 +124,6 @@ lib-dirs = $(foreach l,$(1),lib/$(l)/classes)
 lib-jars = $(foreach l,$(1),$(wildcard lib/$(l)/classes/*.jar))
 pkg-dir  = $(subst .,/,$($(1)_PKG))
 
-JUNIT_JAR := $(firstword $(wildcard lib/junit/classes/junit-platform-console-standalone-*.jar))
-
 # ---------------------------------------------------------------------------
 # Commands
 # ---------------------------------------------------------------------------
@@ -135,21 +134,31 @@ quiet_cmd_javac = JAVAC   $(MOD)
                   $(if $($(MOD)_MP),--module-path "$($(MOD)_MP)") $($(MOD)_SRCS)
 
 quiet_cmd_resc = CP      $(MOD)/resc
-      cmd_resc = mkdir -p $(OUT)/classes/$(MOD)/resc && cp -R $(MOD)/resc/. $(OUT)/classes/$(MOD)/resc/
+      cmd_resc = mkdir -p $(OUT)/classes/$(MOD)/resc/$(MOD) && \
+        cp -R $(MOD)/resc/. $(OUT)/classes/$(MOD)/resc/$(MOD)/
 
 quiet_cmd_javac_test = JAVAC   $(MOD)/test
       cmd_javac_test = rm -rf $(OUT)/test-classes/$(MOD) && \
                        $(JAVAC) $(JAVAC_FLAGS) -d $(OUT)/test-classes/$(MOD) \
-                       -cp "$($(MOD)_TEST_DEP_CP)" $($(MOD)_TEST_SRCS)
+                       --module-path "$($(MOD)_TEST_MP)" \
+                       --add-modules org.junit.jupiter \
+                       --patch-module $($(MOD)_JMOD)=$(MOD)/test \
+                       $(foreach m,$(TEST_READS),--add-reads $($(MOD)_JMOD)=$(m)) \
+                       $($(MOD)_TEST_SRCS)
 
 quiet_cmd_resc_test = CP      $(MOD)/test-resc
-      cmd_resc_test = mkdir -p $(OUT)/test-classes/$(MOD)/resc && \
-                      cp -R $(MOD)/test-resc/. $(OUT)/test-classes/$(MOD)/resc/
+      cmd_resc_test = mkdir -p $(OUT)/test-classes/$(MOD)/resc/$(MOD) && \
+              cp -R $(MOD)/test-resc/. $(OUT)/test-classes/$(MOD)/resc/$(MOD)/
 
 quiet_cmd_junit = TEST    $(MOD)
-      cmd_junit = $(JAVA) $(TEST_JAVA_FLAGS) -cp "$($(MOD)_TEST_CP)" \
-                  org.junit.platform.console.ConsoleLauncher \
-                  execute $(JUNIT_FLAGS) --scan-class-path "$(OUT)/test-classes/$(MOD)"
+      cmd_junit = $(JAVA) $(TEST_JAVA_FLAGS) \
+          --module-path "$($(MOD)_TEST_MP)" \
+          --add-modules $($(MOD)_JMOD),org.junit.jupiter \
+          --patch-module $($(MOD)_JMOD)=$(OUT)/test-classes/$(MOD) \
+          $(foreach m,$(TEST_READS),--add-reads $($(MOD)_JMOD)=$(m)) \
+          $(foreach p,$($(MOD)_TEST_PKGS),--add-opens $($(MOD)_JMOD)/$(p)=org.junit.platform.commons) \
+          --module org.junit.platform.console/org.junit.platform.console.ConsoleLauncher \
+          execute $(JUNIT_FLAGS) --select-module $($(MOD)_JMOD) --fail-if-no-tests
 
 quiet_cmd_notest = TEST    no test sources
       cmd_notest = :
@@ -199,9 +208,9 @@ $(1)_TEST_SRCS := $$(call rwildcard,$(1)/test,%.java)
 $(1)_TEST_RESC := $$(call rwildcard,$(1)/test-resc,%)
 $(1)_MP        := $$(call join-path,$$(foreach d,$$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
                   $$(call lib-dirs,$$(call mod-libs,$(1))))
-$(1)_TEST_DEP_CP := $$(call join-path,$$(foreach d,$(1) $$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
-                     $$(call lib-jars,$$(call mod-libs,$(1))) $$(JUNIT_JAR))
-$(1)_TEST_CP     := $$(call join-path,$$(OUT)/test-classes/$(1) $$($(1)_TEST_DEP_CP))
+$(1)_TEST_MP := $$(call join-path,$$(foreach d,$(1) $$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
+                 $$(call lib-dirs,$$(sort $$(call mod-libs,$(1)) $$(TEST_LIBS))))
+$(1)_TEST_PKGS := $$(if $$($(1)_TEST_SRCS),$$(shell sed -n 's/^package \(.*\);/\1/p' $$($(1)_TEST_SRCS) | sort -u))
 
 $$(OUT)/stamp/$(1).classes: MOD := $(1)
 $$(OUT)/stamp/$(1).classes: $$($(1)_SRCS) $$($(1)_RESC) \
@@ -213,7 +222,8 @@ $$(OUT)/stamp/$(1).classes: $$($(1)_SRCS) $$($(1)_RESC) \
 
 $$(OUT)/stamp/$(1).test-classes: MOD := $(1)
 $$(OUT)/stamp/$(1).test-classes: $$($(1)_TEST_SRCS) $$($(1)_TEST_RESC) $$(OUT)/stamp/$(1).classes \
-                                 $$(call lib-dirs,$$(TEST_LIBS))
+                                 $$(call lib-dirs,$$(TEST_LIBS)) \
+                                 $$(call lib-jars,$$(TEST_LIBS))
 	$$(call cmd,javac_test)
 	$$(if $$($(1)_TEST_RESC),$$(call cmd,resc_test))
 	@touch $$@
@@ -281,7 +291,7 @@ help:
 	@echo '  compile    - Compile all modules (default)'
 	@echo '  jar        - Build one modular jar per module in $(OUT)/jar'
 	@echo '  fat-jar    - Build $(FAT_JAR) with runtime dependencies (class path only)'
-	@echo '  test       - Compile and run JUnit tests ($(or $(TEST_MODULES),none found))'
+	@echo '  test       - Compile and run patched-module JUnit tests ($(or $(TEST_MODULES),none found))'
 	@echo '  test-<mod> - Run tests of a single module'
 	@echo '  doc        - Generate javadoc in $(DOC_DIR)'
 	@echo '  clean      - Remove $(OUT)'

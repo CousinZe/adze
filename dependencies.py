@@ -52,8 +52,15 @@ LIBRARIES: dict[str, dict[str, object]] = {
     "junit": {
         "deps": [
             "org.junit.jupiter:junit-jupiter:6.1.3",
+            "org.junit.platform:junit-platform-launcher:6.1.3",
+            "org.junit.platform:junit-platform-console:6.1.3",
+        ],
+    },
+    "junit-console": {
+        "deps": [
             "org.junit.platform:junit-platform-console-standalone:6.1.3",
         ],
+        "idea_sync": False,
     },
 }
 
@@ -458,7 +465,7 @@ def pull_dependencies(*, maven_repo: str, sync_idea_libs: bool = True) -> None:
             tasks.append((lib_name, f"{c.repo_dir}/{c.jar_name}", jar_dest, False))
             tasks.append((lib_name, f"{c.repo_dir}/{c.sources_jar_name}", src_dest, True))
 
-        if sync_idea_libs:
+        if sync_idea_libs and cfg.get("idea_sync", True):
             _write_idea_library_xml(lib_name)
 
     downloaded = 0

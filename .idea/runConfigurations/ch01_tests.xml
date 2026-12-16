@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ch01 tests" type="JUnit" factoryName="JUnit">
+    <module name="ch01" />
+    <option name="PACKAGE_NAME" value="club.doki7.adze.ch01.core" />
+    <option name="MAIN_CLASS_NAME" value="" />
+    <option name="METHOD_NAME" value="" />
+    <option name="TEST_OBJECT" value="package" />
+    <option name="VM_PARAMETERS" value="-ea --add-opens=club.doki7.adze.ch01/club.doki7.adze.ch01.core=org.junit.platform.commons" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

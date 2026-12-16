@@ -1,5 +1,6 @@
 package club.doki7.adze.ch01.core;
 
+import club.doki7.adze.ann.ObjectIdentity;
 import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.ILocated;
 import club.doki7.adze.util.SourceLoc;
@@ -14,14 +15,21 @@ import java.util.Objects;
 
 
 /// Core terms in locally nameless representation.
-@PreferFactory({"var", "app", "lam", "pi", "univ"})
+@PreferFactory({"konst", "local", "bound", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
+    /// A variable term refers to a global constant, a local variable, or a bound variable.
+    ///
+    /// Global constants ({@link Const}) are identified by name, local variables ({@link Local})
+    /// by the object identity of their {@link LocalId}, and bound variables ({@link Bound}) by
+    /// de Bruijn indices, with index zero referring to the nearest enclosing binder.
+    sealed interface Var extends Term permits Const, Local, Bound {}
+
     /// A binder term binds a variable of specific type in its body.
     ///
-    /// There are basically two kinds of binders: lambda abstractions and dependent function types
-    /// (Π-types or forall-types). Locally nameless representation operations manipulates these
-    /// two kinds of binders in similar ways: bind a variable of specific type in the context,
-    /// opens the body with the newly bound variable, and then operate on the opened body.
+    /// There are two kinds of binders: lambda abstractions and dependent function types (Π-types).
+    /// Locally nameless representation operations manipulates these two kinds of binders in similar
+    /// ways: bind a variable of specific type in the context, opens the body with the newly bound
+    /// variable, and then operate on the opened body.
     sealed interface Binder<T extends Binder<T>> extends Term permits Lam, Pi {
         String varName();
 
@@ -32,6 +40,25 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         T recreate(String varName, Term type, Term body, SourceLoc loc);
     }
 
+    @ObjectIdentity
+    @PreferFactory("Term.localId")
+    final class LocalId {
+        public String name() {
+            return name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+
+        private LocalId(String name) {
+            this.name = name;
+        }
+
+        private final String name;
+    }
+
     /// Compare two terms by syntactic α-equivalence.
     ///
     /// Bound variables are compared by their de Bruijn indices, free variables by object identity,
@@ -39,34 +66,78 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     /// default Java `record` contract, which compares all components.
     boolean equals(Object o);
 
-    record Var(Name name, SourceLoc loc) implements Term {
+    record Const(String name, SourceLoc loc) implements Var {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
-            if (name instanceof Name.Bound(int dbi)) {
-                int idx = cx.size() - dbi - 1;
-                if (idx < 0 || idx >= cx.size()) {
-                    sb.append(TextUtil.subscriptNum("D", dbi));
-                } else {
-                    sb.append(TextUtil.subscriptNum(cx.get(idx), dbi));
-                }
-            } else {
-                sb.append(name);
-            }
+            sb.append(name);
         }
 
         @Override
         public String toString() {
-            return name.toString();
+            return name;
         }
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof Var(Name name1, _) && name.equals(name1);
+            return o instanceof Const(String name1, _) && name.equals(name1);
         }
 
         @Override
         public int hashCode() {
             return name.hashCode();
+        }
+    }
+
+    record Local(LocalId id, SourceLoc loc) implements Var {
+        @Override
+        public void toString(List<String> cx, StringBuilder sb) {
+            sb.append(id);
+        }
+
+        @Override
+        public String toString() {
+            return id.toString();
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Local(LocalId id1, _) && id == id1;
+        }
+
+        @Override
+        public int hashCode() {
+            return id.hashCode();
+        }
+    }
+
+    record Bound(int dbi, SourceLoc loc) implements Var {
+        public Bound {
+            assert dbi >= 0;
+        }
+
+        @Override
+        public void toString(List<String> cx, StringBuilder sb) {
+            int idx = cx.size() - dbi - 1;
+            if (idx < 0 || idx >= cx.size()) {
+                sb.append(TextUtil.subscriptNum("D", dbi));
+            } else {
+                sb.append(TextUtil.subscriptNum(cx.get(idx), dbi));
+            }
+        }
+
+        @Override
+        public String toString() {
+            return TextUtil.subscriptNum("D", dbi);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Bound(int dbi1, _) && dbi == dbi1;
+        }
+
+        @Override
+        public int hashCode() {
+            return Integer.hashCode(dbi);
         }
     }
 
@@ -206,12 +277,24 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
     }
 
-    static Var var(Name name, SourceLoc loc) {
-        return new Var(name, loc);
+    static LocalId localId(String name) {
+        return new LocalId(name);
+    }
+
+    static Const konst(String name, SourceLoc loc) {
+        return new Const(name, loc);
+    }
+
+    static Local local(LocalId id, SourceLoc loc) {
+        return new Local(id, loc);
+    }
+
+    static Bound bound(int dbi, SourceLoc loc) {
+        return new Bound(dbi, loc);
     }
 
     static Term app(Term func, ImmutableSeq<Term> spine, SourceLoc loc) {
-        return func instanceof Term.App(Term func1, ImmutableSeq<Term> spine1, SourceLoc loc1)
+        return func instanceof Term.App(Term func1, ImmutableSeq<Term> spine1, _)
             ? new Term.App(func1, spine1.concat(spine), loc)
             : new Term.App(func, spine, loc);
     }
@@ -235,23 +318,23 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     Univ UNIV = univ(SourceLoc.NIL);
 
     @TestOnly
-    static Var var(int dbi) {
-        return var(Name.bound(dbi), SourceLoc.NIL);
+    static Local local(LocalId id) {
+        return local(id, SourceLoc.NIL);
     }
 
     @TestOnly
-    static Var free(String name) {
-        return var(Name.free(name), SourceLoc.NIL);
+    static Local local(String name) {
+        return local(localId(name), SourceLoc.NIL);
     }
 
     @TestOnly
-    static Var konst(String varName) {
-        return var(Name.konst(varName), SourceLoc.NIL);
+    static Const konst(String name) {
+        return konst(name, SourceLoc.NIL);
     }
 
     @TestOnly
-    static Var bound(int dbi) {
-        return var(Name.bound(dbi), SourceLoc.NIL);
+    static Bound bound(int dbi) {
+        return bound(dbi, SourceLoc.NIL);
     }
 
     @TestOnly

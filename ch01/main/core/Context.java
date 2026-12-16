@@ -15,25 +15,25 @@ public final class Context {
     @PreferFactory("Context.register")
     public record Entry(Term type, @Nullable Term value) {}
 
-    public Entry expectConst(Name.Const name) {
+    public Entry expectConst(String name) {
         @Nullable Entry entry = consts.get(name);
         assert entry != null : "Constant not previously registered in context: " + name;
         return entry;
     }
 
-    public Entry expectFree(Name.Free name) {
-        @Nullable Entry entry = freeVars.get(name);
-        assert entry != null : "Free variable not previously registered in context: " + name;
+    public Entry expectLocal(Term.LocalId id) {
+        @Nullable Entry entry = locals.get(id);
+        assert entry != null : "Local variable not previously registered in context: " + id;
         return entry;
     }
 
-    public Context register(Name.Const name, @Closed(GLOBAL) Term type) {
+    public Context register(String name, @Closed(GLOBAL) Term type) {
         assert !consts.containsKey(name) : "Constant already registered in context: " + name;
         consts.put(name, new Entry(type, null));
         return this;
     }
 
-    public Context register(Name.Const name, @Closed(GLOBAL) Term type,
+    public Context register(String name, @Closed(GLOBAL) Term type,
                             @Closed(GLOBAL) Term value)
     {
         assert !consts.containsKey(name) : "Constant already registered in context: " + name;
@@ -41,20 +41,20 @@ public final class Context {
         return this;
     }
 
-    public Context register(Name.Free name, @Closed Term type) {
-        assert !freeVars.containsKey(name) : "Free variable already registered in context: " + name;
-        freeVars = freeVars.put(name, new Entry(type, null));
+    public Context register(Term.LocalId id, @Closed Term type) {
+        assert !locals.containsKey(id) : "Local variable already registered in context: " + id;
+        locals = locals.put(id, new Entry(type, null));
         return this;
     }
 
-    public Context register(Name.Free name, @Closed Term type, @Closed Term value) {
-        assert !freeVars.containsKey(name) : "Free variable already registered in context: " + name;
-        freeVars = freeVars.put(name, new Entry(type, value));
+    public Context register(Term.LocalId id, @Closed Term type, @Closed Term value) {
+        assert !locals.containsKey(id) : "Local variable already registered in context: " + id;
+        locals = locals.put(id, new Entry(type, value));
         return this;
     }
 
     public Context fork() {
-        return new Context(consts, freeVars);
+        return new Context(consts, locals);
     }
 
     public static Context make() {
@@ -62,15 +62,15 @@ public final class Context {
     }
 
     private Context() {
-        HashMap<Name.Const, Entry> consts = new HashMap<>();
+        HashMap<String, Entry> consts = new HashMap<>();
         this(consts, IdentityMap.empty());
     }
 
-    private Context(HashMap<Name.Const, Entry> consts, IdentityMap<Name.Free, Entry> freeVars) {
+    private Context(HashMap<String, Entry> consts, IdentityMap<Term.LocalId, Entry> locals) {
         this.consts = consts;
-        this.freeVars = freeVars;
+        this.locals = locals;
     }
 
-    private final HashMap<Name.Const, @Closed(GLOBAL) Entry> consts;
-    private IdentityMap<Name.Free, @Closed Entry> freeVars;
+    private final HashMap<String, @Closed(GLOBAL) Entry> consts;
+    private IdentityMap<Term.LocalId, @Closed Entry> locals;
 }
