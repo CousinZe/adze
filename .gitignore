@@ -3,6 +3,7 @@
 /out/
 
 ### IntelliJ IDEA (user-specific / transient) ###
+.idea/misc.xml
 .idea/workspace.xml
 .idea/tasks.xml
 .idea/usage.statistics.xml
