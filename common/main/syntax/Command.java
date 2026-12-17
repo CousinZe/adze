@@ -195,7 +195,7 @@ public sealed interface Command extends Node {
         return new Inductive(name, params, type, constructors, inductive, colon, assign, dot);
     }
 
-    static Command.Import importCmd(Token name, Token importTok, Token dot) {
+    static Command.Import importare(Token name, Token importTok, Token dot) {
         return new Import(name, importTok, dot);
     }
 
@@ -232,7 +232,7 @@ public sealed interface Command extends Node {
     }
 
     @TestOnly
-    static Command.Import importCmd(Token name) {
-        return importCmd(name, Token.sym(Token.Kind.KW_IMPORT), Token.sym(Token.Kind.DOT));
+    static Command.Import importare(Token name) {
+        return importare(name, Token.sym(Token.Kind.KW_IMPORT), Token.sym(Token.Kind.DOT));
     }
 }

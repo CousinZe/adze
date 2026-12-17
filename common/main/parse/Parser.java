@@ -81,7 +81,7 @@ public final class Parser {
             case KW_IMPORT -> {
                 Pair<Token, ParseContext> name = expect(cx, Kind.IDENT);
                 Pair<Token, ParseContext> dot = expect(name.second(), Kind.DOT);
-                yield Pair.of(Command.importCmd(name.first(), keyword, dot.first()), dot.second());
+                yield Pair.of(Command.importare(name.first(), keyword, dot.first()), dot.second());
             }
             case KW_DEFINITION -> Pair.upcast(parseDefinition(cx, keyword));
             case KW_INDUCTIVE -> Pair.upcast(parseInductive(cx, keyword));
