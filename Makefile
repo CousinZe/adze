@@ -194,8 +194,11 @@ quiet_cmd_javadoc = JAVADOC $(DOC_DIR)
                     --module-path "$(call join-path,$(call lib-dirs,$(DOC_LIBS)))" \
                     --module $(call join-comma,$(foreach m,$(MODULES),$($(m)_JMOD)))
 
+# Only remove what this Makefile produces; $(OUT) may be shared (e.g. IntelliJ's out/).
+CLEAN_DIRS := classes test-classes stamp jar fat doc-src doc
+
 quiet_cmd_clean = CLEAN   $(OUT)
-      cmd_clean = rm -rf $(OUT)
+      cmd_clean = rm -rf $(addprefix $(OUT)/,$(CLEAN_DIRS))
 
 # ---------------------------------------------------------------------------
 # Per-module rules
@@ -297,6 +300,6 @@ help:
 	@echo '  test       - Compile and run patched-module JUnit tests ($(or $(TEST_MODULES),none found))'
 	@echo '  test-<mod> - Run tests of a single module'
 	@echo '  doc        - Generate javadoc in $(DOC_DIR)'
-	@echo '  clean      - Remove $(OUT)'
+	@echo '  clean      - Remove build outputs under $(OUT)'
 	@echo ''
 	@echo 'Variables: V=1 COLOR JAVAC_FLAGS JAVADOC_FLAGS JUNIT_FLAGS TEST_JAVA_FLAGS JAVA_RELEASE MAIN_CLASS OUT'
