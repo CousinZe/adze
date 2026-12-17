@@ -11,26 +11,25 @@ import org.jetbrains.annotations.TestOnly;
 /// ```
 public sealed interface Expr extends Node {
     /// ```bnf
-    /// ann ::= binder (":" expr)?
+    /// ann ::= binder ":" expr
     /// ```
-    record Ann(Expr expr, @Nullable Expr ann, @Nullable Token colon) implements Expr {
+    record Ann(Expr expr, Expr ann, Token colon) implements Expr {
+        public Ann {
+            assert colon.kind() == Token.Kind.COLON;
+        }
+
         @Override
         public SourceLoc loc() {
-            return ann != null
-                ? SourceLoc.span(expr.loc(), ann.loc())
-                : expr.loc();
+            return SourceLoc.span(expr.loc(), ann.loc());
         }
 
         @Override
         public String toString() {
-            if (ann == null) {
-                return expr.toString();
-            }
-            if (expr instanceof Var || expr instanceof Univ || expr instanceof Hole) {
-                return expr + " : " + ann;
-            } else {
-                return "(" + expr + ") : " + ann;
-            }
+            String exprStr =
+                (expr instanceof Var || expr instanceof Univ || expr instanceof Hole)
+                ? expr.toString()
+                : "(" + expr + ")";
+            return exprStr + " : " + ann;
         }
     }
 
@@ -260,7 +259,7 @@ public sealed interface Expr extends Node {
     }
 
     /// ```bnf
-    /// hole ::= "?" | "?" identifier
+    /// hole ::= "?[A-Za-z0-9_]*"
     /// ```
     record Hole(Token hole) implements Expr {
         public Hole {
@@ -317,12 +316,16 @@ public sealed interface Expr extends Node {
     record Match(Expr scrutinee, @Nullable Token asBinder,
                  @Nullable Token inMotif, ImmutableSeq<Token> inBinders,
                  @Nullable Expr motive, ImmutableSeq<MatchCase> cases,
-                 Token match, Token with, Token end)
+                 Token match, @Nullable Token asTok, @Nullable Token inTok,
+                 @Nullable Token returnTok, Token with, Token end)
         implements Expr
     {
         public Match {
             assert match.kind() == Token.Kind.KW_MATCH && with.kind() == Token.Kind.KW_WITH
                    && end.kind() == Token.Kind.KW_END;
+            assert asTok == null || asTok.kind() == Token.Kind.KW_AS;
+            assert inTok == null || inTok.kind() == Token.Kind.KW_IN;
+            assert returnTok == null || returnTok.kind() == Token.Kind.KW_RETURN;
         }
 
         @Override

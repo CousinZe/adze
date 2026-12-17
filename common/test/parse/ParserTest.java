@@ -197,6 +197,131 @@ class ParserTest {
         }
     }
 
+    @Nested
+    @DisplayName("Syntax token retention tests")
+    class TokenRetention {
+        @Test
+        @DisplayName("Parser.parseExpr keeps every keyword token of a match")
+        void matchKeepsClauseKeywords() throws SyntaxError {
+            var parsed = Parser.parseExpr(input(
+                "match xs as ys in Vec _ n return P ys with | _ => z end"));
+            var match = assertInstanceOf(Expr.Match.class, parsed.first());
+            assertEquals(Token.Kind.KW_MATCH, match.match().kind());
+            assertEquals(1, match.match().loc().column());
+            var asTok = assertInstanceOf(Token.class, match.asTok());
+            assertEquals(Token.Kind.KW_AS, asTok.kind());
+            assertEquals(10, asTok.loc().column());
+            var inTok = assertInstanceOf(Token.class, match.inTok());
+            assertEquals(Token.Kind.KW_IN, inTok.kind());
+            assertEquals(16, inTok.loc().column());
+            var returnTok = assertInstanceOf(Token.class, match.returnTok());
+            assertEquals(Token.Kind.KW_RETURN, returnTok.kind());
+            assertEquals(27, returnTok.loc().column());
+            assertEquals(Token.Kind.KW_WITH, match.with().kind());
+            assertEquals(39, match.with().loc().column());
+            assertEquals(Token.Kind.KW_END, match.end().kind());
+            assertEquals(53, match.end().loc().column());
+        }
+
+        @Test
+        @DisplayName("Parser.parseExpr leaves absent match clause tokens null")
+        void matchLeavesAbsentClauseTokensNull() throws SyntaxError {
+            var bare = assertInstanceOf(
+                Expr.Match.class, Parser.parseExpr(input("match z with | _ => z end")).first());
+            assertNull(bare.asBinder());
+            assertNull(bare.asTok());
+            assertNull(bare.inMotif());
+            assertNull(bare.inTok());
+            assertNull(bare.motive());
+            assertNull(bare.returnTok());
+            assertTrue(bare.inBinders().isEmpty());
+
+            var partial = assertInstanceOf(
+                Expr.Match.class, Parser.parseExpr(input("match z as w with end")).first());
+            assertNotNull(partial.asTok());
+            assertNull(partial.inTok());
+            assertNull(partial.returnTok());
+        }
+
+        @Test
+        @DisplayName("Parser.parseExpr keeps the colon token of an annotation")
+        void annotationKeepsColonToken() throws SyntaxError {
+            var parsed = Parser.parseExpr(input("(x : T)"));
+            var paren = assertInstanceOf(Expr.Paren.class, parsed.first());
+            var ann = assertInstanceOf(Expr.Ann.class, paren.expr());
+            assertEquals(new Expr.Var("T"), ann.ann());
+            assertEquals(Token.Kind.COLON, ann.colon().kind());
+            assertEquals(4, ann.colon().loc().column());
+        }
+    }
+
+    @Nested
+    @DisplayName("Diagnostics tests")
+    class Diagnostics {
+        @Test
+        @DisplayName("Parser spells expected tokens as they appear in source")
+        void expectedTokensUseSourceSpelling() {
+            record Case(String source, String message) {}
+
+            var cases = new ArrayList<Case>();
+            cases.add(new Case("Definition f : Type = x.", "Expected ':=', found '='"));
+            cases.add(new Case("Axiom x : Type", "Expected '.', found '<EOI>'"));
+            cases.add(new Case("Import .", "Expected an identifier, found '.'"));
+            cases.add(new Case("Check (x.", "Expected ')', found '.'"));
+            cases.add(new Case("Check f {x.", "Expected '}', found '.'"));
+            cases.add(new Case("Check fun x -> x.", "Expected '=>', found '->'"));
+            cases.add(new Case("Check forall (x : A) -> B.", "Expected ',', found '->'"));
+            cases.add(new Case("Check match x | _ => y end.", "Expected 'with', found '|'"));
+            cases.add(new Case("Inductive T : Type := .", "Expected '|', found '.'"));
+            for (Case testCase : cases) {
+                var error = assertThrows(
+                    ParseError.class,
+                    () -> Parser.parseProgram(input(testCase.source()), new ArrayList<>()));
+                assertEquals(testCase.message(), error.getMessage(), testCase.source());
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("Nesting depth limit tests")
+    class NestingDepth {
+        private static final int DEPTH = 100_000;
+        private static final long STACK_SIZE = 1L << 20;
+
+        @Test
+        @DisplayName("Parser reports excessive nesting instead of overflowing the stack")
+        void excessiveNestingIsReportedAsParseError() throws InterruptedException {
+            String parens = "(".repeat(DEPTH) + "x" + ")".repeat(DEPTH);
+            assertTooDeep(() -> Parser.parseExpr(input(parens)));
+
+            String arrows = "Check " + "A -> ".repeat(DEPTH) + "A.";
+            assertTooDeep(() -> Parser.parseProgram(input(arrows), new ArrayList<>()));
+            assertTooDeep(() -> Parser.parseCommand(input(arrows)));
+        }
+
+        /// Parses on a thread of a fixed stack size, so the outcome does not depend on how the
+        /// test runner was launched.
+        private static void assertTooDeep(ThrowingRunnable parse) throws InterruptedException {
+            Throwable[] thrown = new Throwable[1];
+            Thread thread = new Thread(null, () -> {
+                try {
+                    parse.run();
+                } catch (Throwable e) {
+                    thrown[0] = e;
+                }
+            }, "nesting-depth", STACK_SIZE);
+            thread.start();
+            thread.join();
+            var error = assertInstanceOf(ParseError.class, thrown[0]);
+            assertEquals("Nesting is too deep to parse", error.getMessage());
+        }
+
+        @FunctionalInterface
+        private interface ThrowingRunnable {
+            void run() throws SyntaxError;
+        }
+    }
+
     private static ParseContext input(String source) {
         return ParseContext.of(source, "sample.adze");
     }

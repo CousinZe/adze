@@ -18,10 +18,21 @@ public final class Parser {
     /// Appends each complete command to `commands` in source order, leaving existing entries
     /// intact. Returns normally only at the end of input.
     ///
-    /// @throws SyntaxError on the first syntax error. Previously appended commands remains.
+    /// @throws SyntaxError on the first syntax error, or if the input is nested too deeply.
+    /// Previously appended commands remains.
     public static void parseProgram(ParseContext cx, List<Command> commands) throws SyntaxError {
+        try {
+            parseProgramImpl(cx, commands);
+        } catch (StackOverflowError e) {
+            throw tooDeep(cx);
+        }
+    }
+
+    private static void parseProgramImpl(ParseContext cx, List<Command> commands)
+        throws SyntaxError
+    {
         while (true) {
-            Pair<@Nullable Command, ParseContext> parsed = parseCommand(cx);
+            Pair<@Nullable Command, ParseContext> parsed = parseCommandImpl(cx);
             if (parsed.first() == null) {
                 return;
             }
@@ -34,9 +45,18 @@ public final class Parser {
     ///
     /// @return The parsed command and the context after it. Command can be `null` if the end of
     /// input is reached.
-    /// @throws SyntaxError on the first syntax error.
+    /// @throws SyntaxError on the first syntax error, or if the input is nested too deeply.
     public static Pair<@Nullable Command, ParseContext>
     parseCommand(ParseContext cx) throws SyntaxError {
+        try {
+            return parseCommandImpl(cx);
+        } catch (StackOverflowError e) {
+            throw tooDeep(cx);
+        }
+    }
+
+    private static Pair<@Nullable Command, ParseContext>
+    parseCommandImpl(ParseContext cx) throws SyntaxError {
         Pair<Token, ParseContext> start = cx.nextToken();
         Token keyword = start.first();
         cx = start.second();
@@ -45,13 +65,13 @@ public final class Parser {
             case KW_AXIOM -> {
                 Pair<ImmutableSeq<Token>, ParseContext> names = parseNames(cx, false);
                 Pair<Token, ParseContext> colon = expect(names.second(), Kind.COLON);
-                Pair<Expr, ParseContext> type = parseExpr(colon.second());
+                Pair<Expr, ParseContext> type = parseExprImpl(colon.second());
                 Pair<Token, ParseContext> dot = expect(type.second(), Kind.DOT);
                 yield Pair.of(new Command.Axiom(names.first(), type.first(), keyword,
                                                 colon.first(), dot.first()), dot.second());
             }
             case KW_CHECK, KW_EVAL -> {
-                Pair<Expr, ParseContext> expr = parseExpr(cx);
+                Pair<Expr, ParseContext> expr = parseExprImpl(cx);
                 Pair<Token, ParseContext> dot = expect(expr.second(), Kind.DOT);
                 Command command = keyword.kind() == Kind.KW_CHECK
                     ? new Command.Check(expr.first(), keyword, dot.first())
@@ -72,14 +92,22 @@ public final class Parser {
     /// Parse an expression.
     ///
     /// @return The parsed expression and the context after it.
-    /// @throws SyntaxError on the first syntax error.
+    /// @throws SyntaxError on the first syntax error, or if the input is nested too deeply.
     public static Pair<Expr, ParseContext> parseExpr(ParseContext cx) throws SyntaxError {
+        try {
+            return parseExprImpl(cx);
+        } catch (StackOverflowError e) {
+            throw tooDeep(cx);
+        }
+    }
+
+    private static Pair<Expr, ParseContext> parseExprImpl(ParseContext cx) throws SyntaxError {
         Pair<Expr, ParseContext> binder = parseBinder(cx);
         Pair<Token, ParseContext> colon = binder.second().nextToken();
         if (colon.first().kind() != Kind.COLON) {
             return binder;
         }
-        Pair<Expr, ParseContext> type = parseExpr(colon.second());
+        Pair<Expr, ParseContext> type = parseExprImpl(colon.second());
         return Pair.of(new Expr.Ann(binder.first(), type.first(), colon.first()), type.second());
     }
 
@@ -93,12 +121,12 @@ public final class Parser {
         Pair<Token, ParseContext> peek = cx.nextToken();
         if (peek.first().kind() == Kind.COLON) {
             colon = peek.first();
-            Pair<Expr, ParseContext> annotation = parseExpr(peek.second());
+            Pair<Expr, ParseContext> annotation = parseExprImpl(peek.second());
             type = annotation.first();
             cx = annotation.second();
         }
         Pair<Token, ParseContext> assign = expect(cx, Kind.COLON_EQ);
-        Pair<Expr, ParseContext> body = parseExpr(assign.second());
+        Pair<Expr, ParseContext> body = parseExprImpl(assign.second());
         Pair<Token, ParseContext> dot = expect(body.second(), Kind.DOT);
         return Pair.of(new Command.Definition(name.first(), params.first(), type, body.first(),
                                              keyword, colon, assign.first(), dot.first()),
@@ -110,7 +138,7 @@ public final class Parser {
         Pair<Token, ParseContext> name = expect(cx, Kind.IDENT);
         Pair<ImmutableSeq<ParamGroup>, ParseContext> params = parseParams(name.second(), false);
         Pair<Token, ParseContext> colon = expect(params.second(), Kind.COLON);
-        Pair<Expr, ParseContext> type = parseExpr(colon.second());
+        Pair<Expr, ParseContext> type = parseExprImpl(colon.second());
         cx = type.second();
         @Nullable Token assign = null;
         @Nullable ImmutableSeq<Constructor> constructors = null;
@@ -125,7 +153,7 @@ public final class Parser {
                 Pair<ImmutableSeq<ParamGroup>, ParseContext> args =
                     parseParams(head.second(), false);
                 Pair<Token, ParseContext> sep = expect(args.second(), Kind.COLON);
-                Pair<Expr, ParseContext> result = parseExpr(sep.second());
+                Pair<Expr, ParseContext> result = parseExprImpl(sep.second());
                 items.add(new Constructor(head.first(), args.first(), result.first(),
                                           bar.first(), sep.first()));
                 cx = result.second();
@@ -175,7 +203,7 @@ public final class Parser {
                 case L_BRACE -> {
                     @Nullable NamedPrefix name = namedPrefix(peek.second());
                     Pair<Expr, ParseContext> arg =
-                        parseExpr(name == null ? peek.second() : name.rest());
+                        parseExprImpl(name == null ? peek.second() : name.rest());
                     Pair<Token, ParseContext> end = expect(arg.second(), Kind.R_BRACE);
                     args.add(name == null
                         ? new Argument.Implicit(arg.first(), peek.first(), end.first())
@@ -200,7 +228,7 @@ public final class Parser {
             case UNIV -> Pair.of(new Expr.Univ(token), cx);
             case HOLE -> Pair.of(new Expr.Hole(token), cx);
             case L_PAREN -> {
-                Pair<Expr, ParseContext> inner = parseExpr(cx);
+                Pair<Expr, ParseContext> inner = parseExprImpl(cx);
                 Pair<Token, ParseContext> end = expect(inner.second(), Kind.R_PAREN);
                 yield Pair.of(new Expr.Paren(inner.first(), token, end.first()), end.second());
             }
@@ -212,14 +240,18 @@ public final class Parser {
     private static Pair<Expr, ParseContext> parseMatch(ParseContext cx, Token match)
         throws SyntaxError
     {
-        Pair<Expr, ParseContext> scrutinee = parseExpr(cx);
+        Pair<Expr, ParseContext> scrutinee = parseExprImpl(cx);
         cx = scrutinee.second();
         @Nullable Token asBinder = null;
         @Nullable Token inMotif = null;
         List<Token> binders = new ArrayList<>();
         @Nullable Expr motive = null;
+        @Nullable Token asTok = null;
+        @Nullable Token inTok = null;
+        @Nullable Token returnTok = null;
         Pair<Token, ParseContext> peek = cx.nextToken();
         if (peek.first().kind() == Kind.KW_AS) {
+            asTok = peek.first();
             Pair<Token, ParseContext> name = peek.second().nextToken();
             if (!isBinderName(name.first())) {
                 throw expected(name.first(), "a binder name");
@@ -229,6 +261,7 @@ public final class Parser {
             peek = cx.nextToken();
         }
         if (peek.first().kind() == Kind.KW_IN) {
+            inTok = peek.first();
             Pair<Token, ParseContext> head = expect(peek.second(), Kind.IDENT);
             inMotif = head.first();
             cx = head.second();
@@ -240,7 +273,8 @@ public final class Parser {
             }
         }
         if (peek.first().kind() == Kind.KW_RETURN) {
-            Pair<Expr, ParseContext> result = parseExpr(peek.second());
+            returnTok = peek.first();
+            Pair<Expr, ParseContext> result = parseExprImpl(peek.second());
             motive = result.first();
             cx = result.second();
         }
@@ -254,14 +288,15 @@ public final class Parser {
             }
             Pair<Pattern, ParseContext> pattern = parsePattern(bar.second(), true);
             Pair<Token, ParseContext> arrow = expect(pattern.second(), Kind.D_ARROW);
-            Pair<Expr, ParseContext> body = parseExpr(arrow.second());
+            Pair<Expr, ParseContext> body = parseExprImpl(arrow.second());
             cases.add(new MatchCase(pattern.first(), body.first(), bar.first(), arrow.first()));
             cx = body.second();
         }
         Pair<Token, ParseContext> end = expect(cx, Kind.KW_END);
         return Pair.of(new Expr.Match(scrutinee.first(), asBinder, inMotif,
                                       ImmutableSeq.from(binders), motive, ImmutableSeq.from(cases),
-                                      match, with.first(), end.first()), end.second());
+                                      match, asTok, inTok, returnTok, with.first(), end.first()),
+                       end.second());
     }
 
     /// An un-parenthesised explicit argument consumes only one pattern atom.
@@ -340,7 +375,7 @@ public final class Parser {
                 @Nullable Expr type = null;
                 if (peek.first().kind() == Kind.COLON) {
                     colon = peek.first();
-                    Pair<Expr, ParseContext> annotation = parseExpr(peek.second());
+                    Pair<Expr, ParseContext> annotation = parseExprImpl(peek.second());
                     type = annotation.first();
                     cx = annotation.second();
                 }
@@ -392,9 +427,50 @@ public final class Parser {
     private static Pair<Token, ParseContext> expect(ParseContext cx, Kind kind) throws SyntaxError {
         Pair<Token, ParseContext> next = cx.nextToken();
         if (next.first().kind() != kind) {
-            throw expected(next.first(), kind.toString());
+            throw expected(next.first(), describe(kind));
         }
         return next;
+    }
+
+    private static String describe(Kind kind) {
+        return switch (kind) {
+            case IDENT -> "an identifier";
+            case HOLE -> "a hole";
+            case L_PAREN -> "'('";
+            case R_PAREN -> "')'";
+            case L_BRACE -> "'{'";
+            case R_BRACE -> "'}'";
+            case BAR -> "'|'";
+            case DOT -> "'.'";
+            case COMMA -> "','";
+            case COLON -> "':'";
+            case COLON_EQ -> "':='";
+            case EQUALS -> "'='";
+            case ARROW -> "'->'";
+            case D_ARROW -> "'=>'";
+            case UNDERSCORE -> "'_'";
+            case UNIV -> "'Type'";
+            case FORALL -> "'forall'";
+            case KW_FUN -> "'fun'";
+            case KW_MATCH -> "'match'";
+            case KW_AS -> "'as'";
+            case KW_IN -> "'in'";
+            case KW_RETURN -> "'return'";
+            case KW_WITH -> "'with'";
+            case KW_END -> "'end'";
+            case KW_AXIOM -> "'Axiom'";
+            case KW_CHECK -> "'Check'";
+            case KW_EVAL -> "'Eval'";
+            case KW_DEFINITION -> "'Definition'";
+            case KW_INDUCTIVE -> "'Inductive'";
+            case KW_IMPORT -> "'Import'";
+            case EOI -> "end of input";
+        };
+    }
+
+    private static ParseError tooDeep(ParseContext cx) throws SyntaxError {
+        // The stack has unwound by now, so lexing one token for the location is safe.
+        return ParseError.make(cx.nextToken().first().loc(), "Nesting is too deep to parse");
     }
 
     private static ParseError expected(Token got, String description) {

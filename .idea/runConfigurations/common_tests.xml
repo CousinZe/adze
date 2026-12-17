@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="common tests" type="JUnit" factoryName="JUnit">
+    <module name="common" />
+    <option name="PACKAGE_NAME" value="club.doki7.adze" />
+    <option name="MAIN_CLASS_NAME" value="" />
+    <option name="METHOD_NAME" value="" />
+    <option name="TEST_OBJECT" value="package" />
+    <option name="VM_PARAMETERS" value="-ea --add-opens=club.doki7.adze.common/club.doki7.adze.parse=org.junit.platform.commons --add-reads=club.doki7.adze.common=org.junit.jupiter.api" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
