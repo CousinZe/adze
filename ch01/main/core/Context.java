@@ -16,6 +16,18 @@ public final class Context {
     @PreferFactory("Context.register")
     public record Entry(Term type, @Nullable Term value) {}
 
+    /// Retrieves the entry for a named variable, asserting that it is registered.
+    ///
+    /// @throws IllegalArgumentException when the named variable is not registered.
+    /// @see expectConst(String)
+    /// @see expectLocal(Term.LocalId)
+    public Entry expect(Term.NamedVar var) {
+        return switch (var) {
+            case Term.Const konst -> expectConst(konst.name());
+            case Term.Local local -> expectLocal(local.id());
+        };
+    }
+
     /// Retrieves the entry for a constant with `name`, asserting that it is registered.
     ///
     /// @throws IllegalArgumentException when the constant with `name` is not registered.

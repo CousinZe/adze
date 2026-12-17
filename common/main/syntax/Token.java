@@ -13,68 +13,42 @@ import java.util.Objects;
 @PreferFactory({"ident", "hole", "sym", "eoi"})
 public sealed interface Token extends ILocated permits Token.Simple {
     enum Kind {
-        /// Identifier
-        IDENT,
-        /// Hole, `?` or `?name`
-        HOLE,
-        /// `(`
-        L_PAREN,
-        /// `)`
-        R_PAREN,
-        /// `{`
-        L_BRACE,
-        /// `}`
-        R_BRACE,
-        /// `|`
-        BAR,
-        /// `.`
-        DOT,
-        /// `,`
-        COMMA,
-        /// `:`
-        COLON,
-        /// `:=`
-        COLON_EQ,
-        /// `=`
-        EQUALS,
-        /// `->`
-        ARROW,
-        /// `=>`
-        D_ARROW,
-        /// `_`
-        UNDERSCORE,
-        /// `Type`
-        UNIV,
-        /// `forall`
-        FORALL,
-        /// `fun`
-        KW_FUN,
-        /// `match`
-        KW_MATCH,
-        /// `as`
-        KW_AS,
-        /// `in`
-        KW_IN,
-        /// `return`
-        KW_RETURN,
-        /// `with`
-        KW_WITH,
-        /// `end`
-        KW_END,
-        /// `Axiom`
-        KW_AXIOM,
-        /// `Check`
-        KW_CHECK,
-        /// `Eval`
-        KW_EVAL,
-        /// `Definition`
-        KW_DEFINITION,
-        /// `Inductive`
-        KW_INDUCTIVE,
-        /// `Import`
-        KW_IMPORT,
-        /// End Of Input
-        EOI;
+        IDENT("an identifier"),
+        HOLE("a hole"),
+        L_PAREN("'('"),
+        R_PAREN("')'"),
+        L_BRACE("'{'"),
+        R_BRACE("'}'"),
+        BAR("'|'"),
+        DOT("'.'"),
+        COMMA("','"),
+        COLON("':'"),
+        COLON_EQ("':='"),
+        EQUALS("'='"),
+        ARROW("'->'"),
+        D_ARROW("'=>'"),
+        UNDERSCORE("'_'"),
+        UNIV("'Type'"),
+        FORALL("'forall'"),
+        KW_FUN("'fun'"),
+        KW_MATCH("'match'"),
+        KW_AS("'as'"),
+        KW_IN("'in'"),
+        KW_RETURN("'return'"),
+        KW_WITH("'with'"),
+        KW_END("'end'"),
+        KW_AXIOM("'Axiom'"),
+        KW_CHECK("'Check'"),
+        KW_EVAL("'Eval'"),
+        KW_DEFINITION("'Definition'"),
+        KW_INDUCTIVE("'Inductive'"),
+        KW_IMPORT("'Import'"),
+        EOI("end of input");
+
+        /// How diagnostics refer to this kind, e.g. in "Expected ':=', found '='".
+        public String desc() {
+            return desc;
+        }
 
         public static final Map<String, Kind> KEYWORDS_MAP = Map.ofEntries(
             Map.entry("Type", UNIV),
@@ -95,6 +69,12 @@ public sealed interface Token extends ILocated permits Token.Simple {
             Map.entry("Inductive", KW_INDUCTIVE),
             Map.entry("Import", KW_IMPORT)
         );
+
+        Kind(String desc) {
+            this.desc = desc;
+        }
+
+        private final String desc;
     }
 
     Kind kind();

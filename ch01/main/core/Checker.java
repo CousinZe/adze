@@ -162,11 +162,10 @@ public final class Checker {
         term2 = whnf(cx, term2);
 
         return switch (Pair.of(term1, term2)) {
+            case Pair(Term.Bound _, _), Pair(_, Term.Bound _) ->
+                throw new IllegalArgumentException("Bound variable in @Closed term");
             case Pair(Term.Univ _, Term.Univ _) -> DefEq.YES;
-            case Pair(Term.Var var1, Term.Var var2) -> {
-                if (var1 instanceof Term.Bound || var2 instanceof Term.Bound) {
-                    throw new IllegalArgumentException("Bound variable in @Closed term");
-                }
+            case Pair(Term.NamedVar var1, Term.NamedVar var2) -> {
                 yield DefEq.from(var1.equals(var2));
             }
             case Pair(Term.App(Term func1, ImmutableSeq<Term> spine1, _),
@@ -251,16 +250,8 @@ public final class Checker {
     public static @Closed Term whnf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Binder<?> _, Term.Univ _ -> term;
-            case Term.Local(Term.LocalId id, _) -> {
-                Context.Entry entry = cx.expectLocal(id);
-                if (entry.value() == null) {
-                    yield term;
-                } else {
-                    yield whnf(cx, entry.value());
-                }
-            }
-            case Term.Const(String name, _) -> {
-                Context.Entry entry = cx.expectConst(name);
+            case Term.NamedVar var -> {
+                Context.Entry entry = cx.expect(var);
                 if (entry.value() == null) {
                     yield term;
                 } else {
@@ -286,16 +277,8 @@ public final class Checker {
     public static @Closed Term nf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Univ _ -> term;
-            case Term.Local(Term.LocalId id, _) -> {
-                Context.Entry entry = cx.expectLocal(id);
-                if (entry.value() == null) {
-                    yield term;
-                } else {
-                    yield nf(cx, entry.value());
-                }
-            }
-            case Term.Const(String name, _) -> {
-                Context.Entry entry = cx.expectConst(name);
+            case Term.NamedVar var -> {
+                Context.Entry entry = cx.expect(var);
                 if (entry.value() == null) {
                     yield term;
                 } else {
@@ -303,7 +286,7 @@ public final class Checker {
                 }
             }
             case Term.Bound _ ->
-                throw new AssertionError("Bound variable in @Closed term: " + term);
+                throw new IllegalArgumentException("Bound variable in @Closed term: " + term);
             case Term.App(Term func, ImmutableSeq<Term> args, SourceLoc loc) -> {
                 Term iter = nf(cx, func);
                 ImmutableSeq<Term> newArgs = args.map(arg -> nf(cx, arg));

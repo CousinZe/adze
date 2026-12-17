@@ -427,45 +427,9 @@ public final class Parser {
     private static Pair<Token, ParseContext> expect(ParseContext cx, Kind kind) throws SyntaxError {
         Pair<Token, ParseContext> next = cx.nextToken();
         if (next.first().kind() != kind) {
-            throw expected(next.first(), describe(kind));
+            throw expected(next.first(), kind.desc());
         }
         return next;
-    }
-
-    private static String describe(Kind kind) {
-        return switch (kind) {
-            case IDENT -> "an identifier";
-            case HOLE -> "a hole";
-            case L_PAREN -> "'('";
-            case R_PAREN -> "')'";
-            case L_BRACE -> "'{'";
-            case R_BRACE -> "'}'";
-            case BAR -> "'|'";
-            case DOT -> "'.'";
-            case COMMA -> "','";
-            case COLON -> "':'";
-            case COLON_EQ -> "':='";
-            case EQUALS -> "'='";
-            case ARROW -> "'->'";
-            case D_ARROW -> "'=>'";
-            case UNDERSCORE -> "'_'";
-            case UNIV -> "'Type'";
-            case FORALL -> "'forall'";
-            case KW_FUN -> "'fun'";
-            case KW_MATCH -> "'match'";
-            case KW_AS -> "'as'";
-            case KW_IN -> "'in'";
-            case KW_RETURN -> "'return'";
-            case KW_WITH -> "'with'";
-            case KW_END -> "'end'";
-            case KW_AXIOM -> "'Axiom'";
-            case KW_CHECK -> "'Check'";
-            case KW_EVAL -> "'Eval'";
-            case KW_DEFINITION -> "'Definition'";
-            case KW_INDUCTIVE -> "'Inductive'";
-            case KW_IMPORT -> "'Import'";
-            case EOI -> "end of input";
-        };
     }
 
     private static ParseError tooDeep(ParseContext cx) throws SyntaxError {

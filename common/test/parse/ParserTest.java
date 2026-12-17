@@ -93,7 +93,7 @@ class ParserTest {
             var parsed = Parser.parseCommand(ctx);
             var command = assertInstanceOf(Command.Import.class, parsed.first());
             assertEquals("M", command.name().lexeme());
-            assertEquals("sample.adze", command.loc().file());
+            assertEquals("sample.pl12", command.loc().file());
             assertEquals(2, command.loc().line());
             assertEquals(3, command.loc().column());
             assertEquals(0, ctx.pos());
@@ -169,6 +169,7 @@ class ParserTest {
     }
 
     @Nested
+    @DisplayName("Expression Parsing behavior tests")
     class ExprParsing {
         @Test
         @DisplayName("Parser.parseExpr annotation applies to the whole binder")
@@ -323,6 +324,6 @@ class ParserTest {
     }
 
     private static ParseContext input(String source) {
-        return ParseContext.of(source, "sample.adze");
+        return ParseContext.of(source, "sample.pl12");
     }
 }

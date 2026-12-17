@@ -18,14 +18,24 @@ import java.util.Objects;
 @PreferFactory({"konst", "local", "bound", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
     /// A variable term refers to a global constant, a local variable, or a bound variable.
-    sealed interface Var extends Term permits Const, Local, Bound {}
+    ///
+    /// Variables are the only nodes inspected during substitution, opening, and closing; every
+    /// other node is rebuilt unchanged, except that descending under a binder shifts the
+    /// de Bruijn depth.
+    sealed interface Var extends Term permits NamedVar, Bound {}
+
+    /// A named variable term refers to a global constant or a local variable.
+    ///
+    /// Named variables are identified by their "name"s in locally nameless representation, and can
+    /// enter contexts (and elaborator scopes).
+    sealed interface NamedVar extends Var permits Const, Local {}
 
     /// A binder term binds a variable of specific type in its body.
     ///
     /// There are two kinds of binders: lambda abstractions and dependent function types (Π-types).
-    /// Locally nameless representation operations manipulates these two kinds of binders in similar
-    /// ways: bind a variable of specific type in the context, opens the body with the newly bound
-    /// variable, and then operate on the opened body.
+    /// Locally nameless representation operations manipulates binders in similar way: bind a、
+    /// variable of specific type in the context, opens the body with the newly bound variable, and
+    /// then operate on the opened body.
     sealed interface Binder<T extends Binder<T>> extends Term permits Lam, Pi {
         String varName();
 
@@ -36,6 +46,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         T recreate(String varName, Term type, Term body, SourceLoc loc);
     }
 
+    /// An unique {@link Local} variable identifier utilizing JVM object identity.
     @ObjectIdentity
     @PreferFactory("Term.localId")
     final class LocalId {
@@ -62,7 +73,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     /// default Java `record` contract, which compares all components.
     boolean equals(Object o);
 
-    record Const(String name, SourceLoc loc) implements Var {
+    record Const(String name, SourceLoc loc) implements NamedVar {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append(name);
@@ -84,7 +95,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
     }
 
-    record Local(LocalId id, SourceLoc loc) implements Var {
+    record Local(LocalId id, SourceLoc loc) implements NamedVar {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append(id);
