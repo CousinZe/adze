@@ -1,5 +1,6 @@
 package club.doki7.adze.syntax;
 
+import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
@@ -9,6 +10,7 @@ import org.jetbrains.annotations.TestOnly;
 /// expr   ::= binder type-ann?
 /// binder ::= fun | pi | arrow
 /// ```
+@PreferFactory({"ann", "fun", "pi", "arrow", "app", "var", "univ", "hole", "paren", "match"})
 public sealed interface Expr extends Node {
     /// ```bnf
     /// ann ::= binder ":" expr
@@ -39,16 +41,6 @@ public sealed interface Expr extends Node {
     record Fun(ImmutableSeq<ParamGroup> params, Expr body, Token fun, Token arrow) implements Expr {
         public Fun {
             assert fun.kind() == Token.Kind.KW_FUN && arrow.kind() == Token.Kind.D_ARROW;
-        }
-
-        @TestOnly
-        public Fun(ImmutableSeq<ParamGroup> params, Expr body) {
-            this(params, body, Token.sym(Token.Kind.KW_FUN), Token.sym(Token.Kind.D_ARROW));
-        }
-
-        @TestOnly
-        public Fun(ParamGroup param, Expr body) {
-            this(ImmutableSeq.of(param), body);
         }
 
         @Override
@@ -87,16 +79,6 @@ public sealed interface Expr extends Node {
     {
         public Pi {
             assert forall.kind() == Token.Kind.FORALL && comma.kind() == Token.Kind.COMMA;
-        }
-
-        @TestOnly
-        public Pi(ImmutableSeq<ParamGroup> params, Expr body) {
-            this(params, body, Token.sym(Token.Kind.FORALL), Token.sym(Token.Kind.COMMA));
-        }
-
-        @TestOnly
-        public Pi(ParamGroup param, Expr body) {
-            this(ImmutableSeq.of(param), body);
         }
 
         @Override
@@ -159,11 +141,6 @@ public sealed interface Expr extends Node {
     /// app ::= term arg*
     /// ```
     record App(Expr func, ImmutableSeq<Argument> args) implements Expr {
-        @TestOnly
-        public App(Expr func, Argument arg) {
-            this(func, ImmutableSeq.of(arg));
-        }
-
         @Override
         public SourceLoc loc() {
             if (args.isEmpty()) {
@@ -218,11 +195,6 @@ public sealed interface Expr extends Node {
     /// var ::= identifier
     /// ```
     record Var(Token name) implements Expr {
-        @TestOnly
-        public Var(String name) {
-            this(Token.ident(name));
-        }
-
         @Override
         public SourceLoc loc() {
             return name.loc();
@@ -240,11 +212,6 @@ public sealed interface Expr extends Node {
     record Univ(Token univ) implements Expr {
         public Univ {
             assert univ.kind() == Token.Kind.UNIV;
-        }
-
-        @TestOnly
-        public Univ() {
-            this(Token.sym(Token.Kind.UNIV));
         }
 
         @Override
@@ -266,16 +233,6 @@ public sealed interface Expr extends Node {
             assert hole.kind() == Token.Kind.HOLE;
         }
 
-        @TestOnly
-        public Hole(String name) {
-            this(Token.hole("?" + name));
-        }
-
-        @TestOnly
-        public Hole() {
-            this(Token.hole("?"));
-        }
-
         @Override
         public SourceLoc loc() {
             return hole.loc();
@@ -291,11 +248,6 @@ public sealed interface Expr extends Node {
     /// paren ::= "(" expr ")"
     /// ```
     record Paren(Expr expr, Token lparen, Token rparen) implements Expr {
-        @TestOnly
-        public Paren(Expr expr) {
-            this(expr, Token.sym(Token.Kind.L_PAREN), Token.sym(Token.Kind.R_PAREN));
-        }
-
         @Override
         public SourceLoc loc() {
             return SourceLoc.span(lparen.loc(), rparen.loc());
@@ -356,5 +308,117 @@ public sealed interface Expr extends Node {
             sb.append(" end");
             return sb.toString();
         }
+    }
+
+    static Expr.Ann ann(Expr expr, Expr ann, Token colon) {
+        return new Ann(expr, ann, colon);
+    }
+
+    static Expr.Fun fun(ImmutableSeq<ParamGroup> params, Expr body, Token fun, Token arrow) {
+        return new Fun(params, body, fun, arrow);
+    }
+
+    static Expr.Pi pi(ImmutableSeq<ParamGroup> params, Expr body, Token forall, Token comma) {
+        return new Pi(params, body, forall, comma);
+    }
+
+    static Expr.Arrow arrow(Expr from, Expr to, Token arrow) {
+        return new Arrow(from, to, arrow);
+    }
+
+    static Expr.App app(Expr func, ImmutableSeq<Argument> args) {
+        return new App(func, args);
+    }
+
+    static Expr.Var var(Token name) {
+        return new Var(name);
+    }
+
+    static Expr.Univ univ(Token univ) {
+        return new Univ(univ);
+    }
+
+    static Expr.Hole hole(Token hole) {
+        return new Hole(hole);
+    }
+
+    static Expr.Paren paren(Expr expr, Token lparen, Token rparen) {
+        return new Paren(expr, lparen, rparen);
+    }
+
+    static Expr.Match match(Expr scrutinee, @Nullable Token asBinder,
+                            @Nullable Token inMotif, ImmutableSeq<Token> inBinders,
+                            @Nullable Expr motive, ImmutableSeq<MatchCase> cases,
+                            Token match, @Nullable Token asTok, @Nullable Token inTok,
+                            @Nullable Token returnTok, Token with, Token end) {
+        return new Match(scrutinee, asBinder, inMotif, inBinders, motive, cases,
+                         match, asTok, inTok, returnTok, with, end);
+    }
+
+    @TestOnly
+    static Expr.Ann ann(Expr expr, Expr ann) {
+        return ann(expr, ann, Token.sym(Token.Kind.COLON));
+    }
+
+    @TestOnly
+    static Expr.Fun fun(ImmutableSeq<ParamGroup> params, Expr body) {
+        return fun(params, body, Token.sym(Token.Kind.KW_FUN), Token.sym(Token.Kind.D_ARROW));
+    }
+
+    @TestOnly
+    static Expr.Fun fun(ParamGroup param, Expr body) {
+        return fun(ImmutableSeq.of(param), body);
+    }
+
+    @TestOnly
+    static Expr.Pi pi(ImmutableSeq<ParamGroup> params, Expr body) {
+        return pi(params, body, Token.sym(Token.Kind.FORALL), Token.sym(Token.Kind.COMMA));
+    }
+
+    @TestOnly
+    static Expr.Pi pi(ParamGroup param, Expr body) {
+        return pi(ImmutableSeq.of(param), body);
+    }
+
+    @TestOnly
+    static Expr.Arrow arrow(Expr from, Expr to) {
+        return arrow(from, to, Token.sym(Token.Kind.ARROW));
+    }
+
+    @TestOnly
+    static Expr.App app(Expr func, Argument arg) {
+        return app(func, ImmutableSeq.of(arg));
+    }
+
+    @TestOnly
+    static Expr.Var var(String name) {
+        return var(Token.ident(name));
+    }
+
+    @TestOnly
+    static Expr.Univ univ() {
+        return univ(Token.sym(Token.Kind.UNIV));
+    }
+
+    @TestOnly
+    static Expr.Hole hole(String name) {
+        return hole(Token.hole("?" + name));
+    }
+
+    @TestOnly
+    static Expr.Hole hole() {
+        return hole(Token.hole("?"));
+    }
+
+    @TestOnly
+    static Expr.Paren paren(Expr expr) {
+        return paren(expr, Token.sym(Token.Kind.L_PAREN), Token.sym(Token.Kind.R_PAREN));
+    }
+
+    @TestOnly
+    static Expr.Match match(Expr scrutinee, ImmutableSeq<MatchCase> cases) {
+        return match(scrutinee, null, null, ImmutableSeq.empty(), null, cases,
+                     Token.sym(Token.Kind.KW_MATCH), null, null, null,
+                     Token.sym(Token.Kind.KW_WITH), Token.sym(Token.Kind.KW_END));
     }
 }

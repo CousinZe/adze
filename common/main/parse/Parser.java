@@ -67,21 +67,21 @@ public final class Parser {
                 Pair<Token, ParseContext> colon = expect(names.second(), Kind.COLON);
                 Pair<Expr, ParseContext> type = parseExprImpl(colon.second());
                 Pair<Token, ParseContext> dot = expect(type.second(), Kind.DOT);
-                yield Pair.of(new Command.Axiom(names.first(), type.first(), keyword,
-                                                colon.first(), dot.first()), dot.second());
+                yield Pair.of(Command.axiom(names.first(), type.first(), keyword,
+                                             colon.first(), dot.first()), dot.second());
             }
             case KW_CHECK, KW_EVAL -> {
                 Pair<Expr, ParseContext> expr = parseExprImpl(cx);
                 Pair<Token, ParseContext> dot = expect(expr.second(), Kind.DOT);
                 Command command = keyword.kind() == Kind.KW_CHECK
-                    ? new Command.Check(expr.first(), keyword, dot.first())
-                    : new Command.Eval(expr.first(), keyword, dot.first());
+                    ? Command.check(expr.first(), keyword, dot.first())
+                    : Command.eval(expr.first(), keyword, dot.first());
                 yield Pair.of(command, dot.second());
             }
             case KW_IMPORT -> {
                 Pair<Token, ParseContext> name = expect(cx, Kind.IDENT);
                 Pair<Token, ParseContext> dot = expect(name.second(), Kind.DOT);
-                yield Pair.of(new Command.Import(name.first(), keyword, dot.first()), dot.second());
+                yield Pair.of(Command.importCmd(name.first(), keyword, dot.first()), dot.second());
             }
             case KW_DEFINITION -> Pair.upcast(parseDefinition(cx, keyword));
             case KW_INDUCTIVE -> Pair.upcast(parseInductive(cx, keyword));
@@ -108,7 +108,7 @@ public final class Parser {
             return binder;
         }
         Pair<Expr, ParseContext> type = parseExprImpl(colon.second());
-        return Pair.of(new Expr.Ann(binder.first(), type.first(), colon.first()), type.second());
+        return Pair.of(Expr.ann(binder.first(), type.first(), colon.first()), type.second());
     }
 
     private static Pair<Command.Definition, ParseContext>
@@ -128,8 +128,8 @@ public final class Parser {
         Pair<Token, ParseContext> assign = expect(cx, Kind.COLON_EQ);
         Pair<Expr, ParseContext> body = parseExprImpl(assign.second());
         Pair<Token, ParseContext> dot = expect(body.second(), Kind.DOT);
-        return Pair.of(new Command.Definition(name.first(), params.first(), type, body.first(),
-                                             keyword, colon, assign.first(), dot.first()),
+        return Pair.of(Command.definition(name.first(), params.first(), type, body.first(),
+                                          keyword, colon, assign.first(), dot.first()),
                        dot.second());
     }
 
@@ -154,16 +154,16 @@ public final class Parser {
                     parseParams(head.second(), false);
                 Pair<Token, ParseContext> sep = expect(args.second(), Kind.COLON);
                 Pair<Expr, ParseContext> result = parseExprImpl(sep.second());
-                items.add(new Constructor(head.first(), args.first(), result.first(),
+                items.add(Constructor.of(head.first(), args.first(), result.first(),
                                           bar.first(), sep.first()));
                 cx = result.second();
             } while (cx.nextToken().first().kind() == Kind.BAR);
             constructors = ImmutableSeq.from(items);
         }
         Pair<Token, ParseContext> dot = expect(cx, Kind.DOT);
-        return Pair.of(new Command.Inductive(name.first(), params.first(), type.first(),
-                                            constructors, keyword, colon.first(), assign,
-                                            dot.first()), dot.second());
+        return Pair.of(Command.inductive(name.first(), params.first(), type.first(),
+                                         constructors, keyword, colon.first(), assign,
+                                         dot.first()), dot.second());
     }
 
     private static Pair<Expr, ParseContext> parseBinder(ParseContext cx) throws SyntaxError {
@@ -175,8 +175,8 @@ public final class Parser {
             Pair<Token, ParseContext> sep =
                 expect(params.second(), fun ? Kind.D_ARROW : Kind.COMMA);
             Pair<Expr, ParseContext> body = parseBinder(sep.second());
-            Expr expr = fun ? new Expr.Fun(params.first(), body.first(), token, sep.first())
-                            : new Expr.Pi(params.first(), body.first(), token, sep.first());
+            Expr expr = fun ? Expr.fun(params.first(), body.first(), token, sep.first())
+                            : Expr.pi(params.first(), body.first(), token, sep.first());
             return Pair.of(expr, body.second());
         }
         Pair<Expr, ParseContext> left = parseApp(cx);
@@ -185,7 +185,7 @@ public final class Parser {
             return left;
         }
         Pair<Expr, ParseContext> right = parseBinder(arrow.second());
-        return Pair.of(new Expr.Arrow(left.first(), right.first(), arrow.first()), right.second());
+        return Pair.of(Expr.arrow(left.first(), right.first(), arrow.first()), right.second());
     }
 
     private static Pair<Expr, ParseContext> parseApp(ParseContext cx) throws SyntaxError {
@@ -197,7 +197,7 @@ public final class Parser {
             switch (peek.first().kind()) {
                 case IDENT, UNIV, HOLE, L_PAREN, KW_MATCH -> {
                     Pair<Expr, ParseContext> arg = parseTerm(cx);
-                    args.add(new Argument.Explicit(arg.first()));
+                    args.add(Argument.explicit(arg.first()));
                     cx = arg.second();
                 }
                 case L_BRACE -> {
@@ -206,14 +206,14 @@ public final class Parser {
                         parseExprImpl(name == null ? peek.second() : name.rest());
                     Pair<Token, ParseContext> end = expect(arg.second(), Kind.R_BRACE);
                     args.add(name == null
-                        ? new Argument.Implicit(arg.first(), peek.first(), end.first())
-                        : new Argument.NamedImplicit(name.ident(), arg.first(), peek.first(),
-                                                     end.first(), name.eq()));
+                        ? Argument.implicit(arg.first(), peek.first(), end.first())
+                        : Argument.namedImplicit(name.ident(), arg.first(), peek.first(),
+                                                 end.first(), name.eq()));
                     cx = end.second();
                 }
                 default -> {
                     return args.isEmpty() ? head
-                        : Pair.of(new Expr.App(head.first(), ImmutableSeq.from(args)), cx);
+                        : Pair.of(Expr.app(head.first(), ImmutableSeq.from(args)), cx);
                 }
             }
         }
@@ -224,13 +224,13 @@ public final class Parser {
         Token token = start.first();
         cx = start.second();
         return switch (token.kind()) {
-            case IDENT -> Pair.of(new Expr.Var(token), cx);
-            case UNIV -> Pair.of(new Expr.Univ(token), cx);
-            case HOLE -> Pair.of(new Expr.Hole(token), cx);
+            case IDENT -> Pair.of(Expr.var(token), cx);
+            case UNIV -> Pair.of(Expr.univ(token), cx);
+            case HOLE -> Pair.of(Expr.hole(token), cx);
             case L_PAREN -> {
                 Pair<Expr, ParseContext> inner = parseExprImpl(cx);
                 Pair<Token, ParseContext> end = expect(inner.second(), Kind.R_PAREN);
-                yield Pair.of(new Expr.Paren(inner.first(), token, end.first()), end.second());
+                yield Pair.of(Expr.paren(inner.first(), token, end.first()), end.second());
             }
             case KW_MATCH -> parseMatch(cx, token);
             default -> throw expected(token, "an expression");
@@ -289,13 +289,13 @@ public final class Parser {
             Pair<Pattern, ParseContext> pattern = parsePattern(bar.second(), true);
             Pair<Token, ParseContext> arrow = expect(pattern.second(), Kind.D_ARROW);
             Pair<Expr, ParseContext> body = parseExprImpl(arrow.second());
-            cases.add(new MatchCase(pattern.first(), body.first(), bar.first(), arrow.first()));
+            cases.add(MatchCase.of(pattern.first(), body.first(), bar.first(), arrow.first()));
             cx = body.second();
         }
         Pair<Token, ParseContext> end = expect(cx, Kind.KW_END);
-        return Pair.of(new Expr.Match(scrutinee.first(), asBinder, inMotif,
-                                      ImmutableSeq.from(binders), motive, ImmutableSeq.from(cases),
-                                      match, asTok, inTok, returnTok, with.first(), end.first()),
+        return Pair.of(Expr.match(scrutinee.first(), asBinder, inMotif,
+                                  ImmutableSeq.from(binders), motive, ImmutableSeq.from(cases),
+                                  match, asTok, inTok, returnTok, with.first(), end.first()),
                        end.second());
     }
 
@@ -307,18 +307,18 @@ public final class Parser {
         Token token = start.first();
         cx = start.second();
         if (token.kind() == Kind.UNDERSCORE) {
-            return Pair.of(new Pattern.Wildcard(token), cx);
+            return Pair.of(Pattern.wildcard(token), cx);
         }
         if (token.kind() == Kind.L_PAREN) {
             Pair<Pattern, ParseContext> inner = parsePattern(cx, true);
             Pair<Token, ParseContext> end = expect(inner.second(), Kind.R_PAREN);
-            return Pair.of(new Pattern.Paren(inner.first(), token, end.first()), end.second());
+            return Pair.of(Pattern.paren(inner.first(), token, end.first()), end.second());
         }
         if (token.kind() != Kind.IDENT) {
             throw expected(token, "a pattern");
         }
         if (!allowArgs) {
-            return Pair.of(new Pattern.Con(token, ImmutableSeq.empty()), cx);
+            return Pair.of(Pattern.con(token, ImmutableSeq.empty()), cx);
         }
         List<PatArg> args = new ArrayList<>();
         while (true) {
@@ -329,19 +329,19 @@ public final class Parser {
                     parsePattern(name == null ? peek.second() : name.rest(), true);
                 Pair<Token, ParseContext> end = expect(arg.second(), Kind.R_BRACE);
                 args.add(name == null
-                    ? new PatArg.Implicit(arg.first(), peek.first(), end.first())
-                    : new PatArg.NamedImplicit(name.ident(), arg.first(), peek.first(),
-                                               end.first(), name.eq()));
+                    ? PatArg.implicit(arg.first(), peek.first(), end.first())
+                    : PatArg.namedImplicit(name.ident(), arg.first(), peek.first(),
+                                           end.first(), name.eq()));
                 cx = end.second();
             } else if (isBinderName(peek.first()) || peek.first().kind() == Kind.L_PAREN) {
                 Pair<Pattern, ParseContext> arg = parsePattern(cx, false);
-                args.add(new PatArg.Explicit(arg.first()));
+                args.add(PatArg.explicit(arg.first()));
                 cx = arg.second();
             } else {
                 break;
             }
         }
-        return Pair.of(new Pattern.Con(token, ImmutableSeq.from(args)), cx);
+        return Pair.of(Pattern.con(token, ImmutableSeq.from(args)), cx);
     }
 
     private record NamedPrefix(Token ident, Token eq, ParseContext rest) {}
@@ -365,7 +365,7 @@ public final class Parser {
             Token token = start.first();
             ParamGroup group;
             if (isBinderName(token)) {
-                group = new ParamGroup(ImmutableSeq.of(token), null, null, null);
+                group = ParamGroup.of(ImmutableSeq.of(token), null, null, null);
                 cx = start.second();
             } else if (token.kind() == Kind.L_PAREN || token.kind() == Kind.L_BRACE) {
                 Pair<ImmutableSeq<Token>, ParseContext> names = parseNames(start.second(), true);
@@ -381,7 +381,7 @@ public final class Parser {
                 }
                 Kind close = token.kind() == Kind.L_PAREN ? Kind.R_PAREN : Kind.R_BRACE;
                 Pair<Token, ParseContext> end = expect(cx, close);
-                group = new ParamGroup(names.first(), type, colon, Pair.of(token, end.first()));
+                group = ParamGroup.of(names.first(), type, colon, Pair.of(token, end.first()));
                 cx = end.second();
             } else {
                 if (required && params.isEmpty()) {

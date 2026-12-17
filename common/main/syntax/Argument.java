@@ -1,12 +1,15 @@
 package club.doki7.adze.syntax;
 
+import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.SourceLoc;
+import org.jetbrains.annotations.TestOnly;
 
 /// ```bnf
 /// arg ::= explicit-argument
 ///       | implicit-argument
 ///       | named-implicit-argument
 /// ```
+@PreferFactory({"explicit", "implicit", "namedImplicit"})
 public sealed interface Argument extends Node {
     boolean isImplicit();
 
@@ -74,5 +77,29 @@ public sealed interface Argument extends Node {
         public String toString() {
             return "{" + name.lexeme() + "=" + expr + "}";
         }
+    }
+
+    static Argument.Explicit explicit(Expr expr) {
+        return new Explicit(expr);
+    }
+
+    static Argument.Implicit implicit(Expr expr, Token lbrace, Token rbrace) {
+        return new Implicit(expr, lbrace, rbrace);
+    }
+
+    static Argument.NamedImplicit namedImplicit(Token name, Expr expr, Token lbrace, Token rbrace,
+                                                Token eq) {
+        return new NamedImplicit(name, expr, lbrace, rbrace, eq);
+    }
+
+    @TestOnly
+    static Argument.Implicit implicit(Expr expr) {
+        return implicit(expr, Token.sym(Token.Kind.L_BRACE), Token.sym(Token.Kind.R_BRACE));
+    }
+
+    @TestOnly
+    static Argument.NamedImplicit namedImplicit(Token name, Expr expr) {
+        return namedImplicit(name, expr, Token.sym(Token.Kind.L_BRACE),
+                             Token.sym(Token.Kind.R_BRACE), Token.sym(Token.Kind.EQUALS));
     }
 }

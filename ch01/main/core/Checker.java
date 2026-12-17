@@ -32,7 +32,6 @@ public final class Checker {
     /// @throws TypeError if `type` is not a well-formed type.
     /// @throws IllegalArgumentException if a constant with `name` is already registered.
     /// @see define
-    /// @see Context#register
     public static void declare(Context cx, String name, @Closed(GLOBAL) Term type)
         throws TypeError
     {
@@ -49,7 +48,6 @@ public final class Checker {
     /// @throws TypeError if `type` is not a well-formed type or `value` does not have type `type`.
     /// @throws IllegalArgumentException if a constant with `name` is already registered.
     /// @see declare
-    /// @see Context#register
     public static void define(Context cx, String name,
                               @Closed(GLOBAL) Term type, @Closed(GLOBAL) Term value)
         throws TypeError
@@ -242,6 +240,14 @@ public final class Checker {
     }
 
     /// Computes the weak head normal form.
+    ///
+    /// A term is in weak head normal form when its irreducible head is exposed: the outermost
+    /// form is a universe, a binder, or a neutral application headed by a variable that has no
+    /// definition to unfold. Arguments of a neutral application and bodies of binders are left
+    /// unreduced.
+    ///
+    /// By stopping at weak head normal form instead of reducing to normal form, {@link defEq}
+    /// can detect mismatching heads as soon as possible, without computing both terms in full.
     public static @Closed Term whnf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Binder<?> _, Term.Univ _ -> term;
@@ -262,7 +268,7 @@ public final class Checker {
                 }
             }
             case Term.Bound _ ->
-                throw new AssertionError("Bound variable in @Closed term: " + term);
+                throw new IllegalArgumentException("Bound variable in @Closed term: " + term);
             case Term.App(Term func, ImmutableSeq<Term> args, SourceLoc loc) -> {
                 Term head = whnf(cx, func);
                 int index = 0;

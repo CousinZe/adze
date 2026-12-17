@@ -1,11 +1,14 @@
 package club.doki7.adze.syntax;
 
+import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
+import org.jetbrains.annotations.TestOnly;
 
 /// ```bnf
 /// pattern ::= con-pattern | wildcard-pattern | paren-pattern
 /// ```
+@PreferFactory({"con", "wildcard", "paren"})
 public sealed interface Pattern extends Node {
     /// ```bnf
     /// con-pattern ::= identifier pat-arg*
@@ -58,5 +61,37 @@ public sealed interface Pattern extends Node {
         public String toString() {
             return "(" + pattern + ")";
         }
+    }
+
+    static Pattern.Con con(Token head, ImmutableSeq<PatArg> args) {
+        return new Con(head, args);
+    }
+
+    static Pattern.Wildcard wildcard(Token underscore) {
+        return new Wildcard(underscore);
+    }
+
+    static Pattern.Paren paren(Pattern pattern, Token lparen, Token rparen) {
+        return new Paren(pattern, lparen, rparen);
+    }
+
+    @TestOnly
+    static Pattern.Con con(Token head) {
+        return con(head, ImmutableSeq.empty());
+    }
+
+    @TestOnly
+    static Pattern.Con con(String head) {
+        return con(Token.ident(head));
+    }
+
+    @TestOnly
+    static Pattern.Wildcard wildcard() {
+        return wildcard(Token.sym(Token.Kind.UNDERSCORE));
+    }
+
+    @TestOnly
+    static Pattern.Paren paren(Pattern pattern) {
+        return paren(pattern, Token.sym(Token.Kind.L_PAREN), Token.sym(Token.Kind.R_PAREN));
     }
 }

@@ -38,9 +38,14 @@ public final class Context {
         return entry;
     }
 
-    /// Create a fork of the current context.
+    /// Creates a fork of the current context.
     ///
-    /// The forked context shares constant entries with the original context, and
+    /// The constant table is shared by reference: constants registered in either context after
+    /// forking are visible in both. Local variable entries use a persistent map, so locals added
+    /// to the fork do not affect the original.
+    ///
+    /// Typical use: fork, register a bound variable as a local, type-check the body, then
+    /// discard the fork.
     public Context fork() {
         return new Context(consts, locals);
     }

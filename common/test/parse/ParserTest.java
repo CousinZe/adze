@@ -112,10 +112,10 @@ class ParserTest {
             assertEquals(4, args.size());
             assertInstanceOf(Expr.App.class, assertInstanceOf(Argument.Implicit.class,
                                                               args.getFirst()).expr());
-            assertEquals(new Expr.Hole(), args.get(1).expr());
+            assertEquals(Expr.hole(), args.get(1).expr());
             var named = assertInstanceOf(Argument.NamedImplicit.class, args.get(2));
             assertEquals("T", named.name().lexeme());
-            assertEquals(new Expr.Hole("t_2"), named.expr());
+            assertEquals(Expr.hole("t_2"), named.expr());
             assertInstanceOf(Expr.Paren.class, args.getLast().expr());
         }
 
@@ -175,7 +175,7 @@ class ParserTest {
         void test6() throws SyntaxError {
             var parsed = Parser.parseExpr(input("fun _ x => f x -> A -> forall (y : A) z, B : T."));
             var ann = assertInstanceOf(Expr.Ann.class, parsed.first());
-            assertEquals(new Expr.Var("T"), ann.ann());
+            assertEquals(Expr.var("T"), ann.ann());
             var fun = assertInstanceOf(Expr.Fun.class, ann.expr());
             assertEquals(2, fun.params().size());
             var arrow = assertInstanceOf(Expr.Arrow.class, fun.body());
@@ -249,7 +249,7 @@ class ParserTest {
             var parsed = Parser.parseExpr(input("(x : T)"));
             var paren = assertInstanceOf(Expr.Paren.class, parsed.first());
             var ann = assertInstanceOf(Expr.Ann.class, paren.expr());
-            assertEquals(new Expr.Var("T"), ann.ann());
+            assertEquals(Expr.var("T"), ann.ann());
             assertEquals(Token.Kind.COLON, ann.colon().kind());
             assertEquals(4, ann.colon().loc().column());
         }

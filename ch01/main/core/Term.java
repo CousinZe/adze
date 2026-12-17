@@ -18,10 +18,6 @@ import java.util.Objects;
 @PreferFactory({"konst", "local", "bound", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
     /// A variable term refers to a global constant, a local variable, or a bound variable.
-    ///
-    /// Global constants ({@link Const}) are identified by name, local variables ({@link Local})
-    /// by the object identity of their {@link LocalId}, and bound variables ({@link Bound}) by
-    /// de Bruijn indices, with index zero referring to the nearest enclosing binder.
     sealed interface Var extends Term permits Const, Local, Bound {}
 
     /// A binder term binds a variable of specific type in its body.

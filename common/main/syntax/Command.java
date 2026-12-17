@@ -1,12 +1,15 @@
 package club.doki7.adze.syntax;
 
+import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
 
 /// ```bnf
 /// command ::= axiom | check | eval | definition | inductive | import
 /// ```
+@PreferFactory({"axiom", "check", "eval", "definition", "inductive", "importCmd"})
 public sealed interface Command extends Node {
     /// ```bnf
     /// axiom ::= "Axiom" identifier+ ":" expr "."
@@ -163,5 +166,73 @@ public sealed interface Command extends Node {
         public String toString() {
             return "Import " + name.lexeme() + ".";
         }
+    }
+
+    static Command.Axiom axiom(ImmutableSeq<Token> names, Expr type,
+                               Token axiom, Token colon, Token dot) {
+        return new Axiom(names, type, axiom, colon, dot);
+    }
+
+    static Command.Check check(Expr expr, Token check, Token dot) {
+        return new Check(expr, check, dot);
+    }
+
+    static Command.Eval eval(Expr expr, Token eval, Token dot) {
+        return new Eval(expr, eval, dot);
+    }
+
+    static Command.Definition
+    definition(Token name, ImmutableSeq<ParamGroup> params,
+               @Nullable Expr type, Expr body,
+               Token def, @Nullable Token colon, Token assign, Token dot) {
+        return new Definition(name, params, type, body, def, colon, assign, dot);
+    }
+
+    static Command.Inductive
+    inductive(Token name, ImmutableSeq<ParamGroup> params, Expr type,
+              @Nullable ImmutableSeq<Constructor> constructors,
+              Token inductive, Token colon, @Nullable Token assign, Token dot) {
+        return new Inductive(name, params, type, constructors, inductive, colon, assign, dot);
+    }
+
+    static Command.Import importCmd(Token name, Token importTok, Token dot) {
+        return new Import(name, importTok, dot);
+    }
+
+    @TestOnly
+    static Command.Axiom axiom(ImmutableSeq<Token> names, Expr type) {
+        return axiom(names, type, Token.sym(Token.Kind.KW_AXIOM), Token.sym(Token.Kind.COLON),
+                     Token.sym(Token.Kind.DOT));
+    }
+
+    @TestOnly
+    static Command.Check check(Expr expr) {
+        return check(expr, Token.sym(Token.Kind.KW_CHECK), Token.sym(Token.Kind.DOT));
+    }
+
+    @TestOnly
+    static Command.Eval eval(Expr expr) {
+        return eval(expr, Token.sym(Token.Kind.KW_EVAL), Token.sym(Token.Kind.DOT));
+    }
+
+    @TestOnly
+    static Command.Definition definition(Token name, ImmutableSeq<ParamGroup> params,
+                                         @Nullable Expr type, Expr body) {
+        return definition(name, params, type, body, Token.sym(Token.Kind.KW_DEFINITION), null,
+                          Token.sym(Token.Kind.COLON_EQ), Token.sym(Token.Kind.DOT));
+    }
+
+    @TestOnly
+    static Command.Inductive inductive(Token name, ImmutableSeq<ParamGroup> params, Expr type,
+                                       @Nullable ImmutableSeq<Constructor> constructors) {
+        return inductive(name, params, type, constructors, Token.sym(Token.Kind.KW_INDUCTIVE),
+                         Token.sym(Token.Kind.COLON),
+                         constructors == null ? null : Token.sym(Token.Kind.COLON_EQ),
+                         Token.sym(Token.Kind.DOT));
+    }
+
+    @TestOnly
+    static Command.Import importCmd(Token name) {
+        return importCmd(name, Token.sym(Token.Kind.KW_IMPORT), Token.sym(Token.Kind.DOT));
     }
 }

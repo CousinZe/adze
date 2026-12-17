@@ -1,16 +1,19 @@
 package club.doki7.adze.syntax;
 
+import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.ILocated;
 import club.doki7.adze.util.Pair;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.TestOnly;
 
 /// ```bnf
 /// param ::= "(" binder-name+ type-ann? ")"
 ///         | "{" binder-name+ type-ann? "}"
 ///         | binder-name
 /// ```
+@PreferFactory("of")
 public record ParamGroup(ImmutableSeq<Token> names, @Nullable Expr type,
                          @Nullable Token colon, @Nullable Pair<Token, Token> delim)
     implements Node
@@ -55,5 +58,26 @@ public record ParamGroup(ImmutableSeq<Token> names, @Nullable Expr type,
             sb.append(delim.second().lexeme());
         }
         return sb.toString();
+    }
+
+    public static ParamGroup of(ImmutableSeq<Token> names, @Nullable Expr type,
+                                @Nullable Token colon, @Nullable Pair<Token, Token> delim) {
+        return new ParamGroup(names, type, colon, delim);
+    }
+
+    @TestOnly
+    public static ParamGroup of(Token name) {
+        return of(ImmutableSeq.of(name), null, null, null);
+    }
+
+    @TestOnly
+    public static ParamGroup of(Token name, Expr type) {
+        return of(ImmutableSeq.of(name), type);
+    }
+
+    @TestOnly
+    public static ParamGroup of(ImmutableSeq<Token> names, Expr type) {
+        return of(names, type, Token.sym(Token.Kind.COLON),
+                  Pair.of(Token.sym(Token.Kind.L_PAREN), Token.sym(Token.Kind.R_PAREN)));
     }
 }

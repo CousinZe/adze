@@ -1,11 +1,14 @@
 package club.doki7.adze.syntax;
 
+import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
+import org.jetbrains.annotations.TestOnly;
 
 /// ```bnf
 /// constructor ::= "|" identifier param* ":" expr
 /// ```
+@PreferFactory("of")
 public record Constructor(Token name, ImmutableSeq<ParamGroup> params, Expr type,
                           Token bar, Token colon)
     implements Node
@@ -28,5 +31,15 @@ public record Constructor(Token name, ImmutableSeq<ParamGroup> params, Expr type
         }
         sb.append(" : ").append(type);
         return sb.toString();
+    }
+
+    public static Constructor of(Token name, ImmutableSeq<ParamGroup> params, Expr type,
+                                 Token bar, Token colon) {
+        return new Constructor(name, params, type, bar, colon);
+    }
+
+    @TestOnly
+    public static Constructor of(Token name, ImmutableSeq<ParamGroup> params, Expr type) {
+        return of(name, params, type, Token.sym(Token.Kind.BAR), Token.sym(Token.Kind.COLON));
     }
 }
