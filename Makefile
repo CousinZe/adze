@@ -210,7 +210,10 @@ $(1)_MP        := $$(call join-path,$$(foreach d,$$(call mod-deps,$(1)),$$(OUT)/
                   $$(call lib-dirs,$$(call mod-libs,$(1))))
 $(1)_TEST_MP := $$(call join-path,$$(foreach d,$(1) $$(call mod-deps,$(1)),$$(OUT)/classes/$$(d)) \
                  $$(call lib-dirs,$$(sort $$(call mod-libs,$(1)) $$(TEST_LIBS))))
-$(1)_TEST_PKGS := $$(if $$($(1)_TEST_SRCS),$$(shell sed -n 's/^package \(.*\);/\1/p' $$($(1)_TEST_SRCS) | sort -u))
+
+# Keep package discovery recursive: expanding $(shell) while reading this file
+# makes GnuWin32 make run sed with empty stdin for modules without tests.
+$(1)_TEST_PKGS = $$(sort $$(subst ;,,$$(shell sed -n 's/^package //p' $$($(1)_TEST_SRCS))))
 
 $$(OUT)/stamp/$(1).classes: MOD := $(1)
 $$(OUT)/stamp/$(1).classes: $$($(1)_SRCS) $$($(1)_RESC) \
