@@ -8,6 +8,7 @@
 - Enable `@NotNullByDefault` for packages (see `package-info.java` in each package); only annotate types that can be null with `@Nullable`, and place the annotation before the type.
 - Prefer modern Java features like `record`, `sealed interface`, and `switch` expressions.
 - Prefer static factories over `new` and constructors, and use `@PreferFactory` annotation.
+- No `var` in production code; tolerated in test code.
 - Don't write obvious tautology tests. Tests should only cover computational, sorting, or state transition logic.
 
 ### Class field sorting

@@ -5,6 +5,7 @@ module club.doki7.adze.common {
 
     exports club.doki7.adze.ann;
     exports club.doki7.adze.exc;
+    exports club.doki7.adze.parse;
     exports club.doki7.adze.syntax;
     exports club.doki7.adze.util;
 }
