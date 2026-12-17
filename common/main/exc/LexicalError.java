@@ -8,21 +8,21 @@ import club.doki7.adze.util.SourceLoc;
 @SuppressWarnings({"serial", "RedundantSuppression"})
 public final class LexicalError extends SyntaxError {
     @Override
-    public LexicalError addTrace(String message, SourceLoc traceLoc) {
-        super.addTraceImpl(message, traceLoc);
+    public LexicalError addTrace(SourceLoc traceLoc, String template, Object ...args) {
+        super.addTraceImpl(traceLoc, template, args);
         return this;
     }
 
     @Override
-    public LexicalError addTrace(String message) {
-        return addTrace(message, SourceLoc.NIL);
+    public LexicalError addTrace(String template, Object ...args) {
+        return addTrace(SourceLoc.NIL, template, args);
     }
 
-    public static LexicalError make(String message, SourceLoc loc) {
-        return new LexicalError(message, loc);
+    public static LexicalError make(SourceLoc loc, String message, Object ...args) {
+        return new LexicalError(loc, String.format(message, args));
     }
 
-    private LexicalError(String message, SourceLoc loc) {
-        super(message, loc);
+    private LexicalError(SourceLoc loc, String message) {
+        super(loc, message);
     }
 }

@@ -8,21 +8,21 @@ import club.doki7.adze.util.SourceLoc;
 @SuppressWarnings({"serial", "RedundantSuppression"})
 public final class ParseError extends SyntaxError {
     @Override
-    public ParseError addTrace(String message, SourceLoc traceLoc) {
-        super.addTraceImpl(message, traceLoc);
+    public ParseError addTrace(SourceLoc traceLoc, String template, Object ...args) {
+        super.addTraceImpl(traceLoc, template, args);
         return this;
     }
 
     @Override
-    public ParseError addTrace(String message) {
-        return addTrace(message, SourceLoc.NIL);
+    public ParseError addTrace(String template, Object ...args) {
+        return addTrace(SourceLoc.NIL, template, args);
     }
 
-    public static ParseError make(String message, SourceLoc loc) {
-        return new ParseError(message, loc);
+    public static ParseError make(SourceLoc loc, String message, Object ...args) {
+        return new ParseError(loc, String.format(message, args));
     }
 
-    private ParseError(String message, SourceLoc loc) {
-        super(message, loc);
+    private ParseError(SourceLoc loc, String message) {
+        super(loc, message);
     }
 }

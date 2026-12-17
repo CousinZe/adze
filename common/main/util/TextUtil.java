@@ -4,9 +4,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 
 
 @NotNullByDefault
-public enum TextUtil {
-    ;
-
+public final class TextUtil {
     public static String superscriptNum(String prefix, int index) {
         String indexString = Integer.toString(index);
         StringBuilder sb = new StringBuilder();
@@ -55,5 +53,9 @@ public enum TextUtil {
             });
         }
         return sb.toString();
+    }
+
+    private TextUtil() {
+        throw new AssertionError("No " + TextUtil.class.getCanonicalName() + " instances");
     }
 }

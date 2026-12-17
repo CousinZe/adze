@@ -10,11 +10,15 @@ import java.util.HashMap;
 import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 
 
+/// Type checking context.
 @PreferFactory("make")
 public final class Context {
     @PreferFactory("Context.register")
     public record Entry(Term type, @Nullable Term value) {}
 
+    /// Retrieves the entry for a constant with `name`, asserting that it is registered.
+    ///
+    /// @throws IllegalArgumentException when the constant with `name` is not registered.
     public Entry expectConst(String name) {
         @Nullable Entry entry = consts.get(name);
         if (entry == null) {
@@ -23,6 +27,9 @@ public final class Context {
         return entry;
     }
 
+    /// Retrieves the entry for a local variable with `id`, asserting that it is registered.
+    ///
+    /// @throws IllegalArgumentException when the local variable with `id` is not registered.
     public Entry expectLocal(Term.LocalId id) {
         @Nullable Entry entry = locals.get(id);
         if (entry == null) {
@@ -31,6 +38,9 @@ public final class Context {
         return entry;
     }
 
+    /// Create a fork of the current context.
+    ///
+    /// The forked context shares constant entries with the original context, and
     public Context fork() {
         return new Context(consts, locals);
     }

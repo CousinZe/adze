@@ -9,9 +9,8 @@ import kala.collection.immutable.ImmutableSeq;
 import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 
 
-public enum Checker {
-    ;
-
+/// Bidirectional type checker.
+public final class Checker {
     /// Definitional equality result.
     ///
     /// The current {@link DefEq} `enum` is not very funny yet, but we'll add a third member in the
@@ -24,7 +23,7 @@ public enum Checker {
         }
     }
 
-    /// Declares a constant with the specified type.
+    /// Declares a constant with the specified `type`.
     ///
     /// Clients such as elaborators should use this method instead of {@link Context#register}.
     /// This lets the kernel type-check each client-produced term, ensuring consistency and
@@ -41,7 +40,7 @@ public enum Checker {
         cx.register(name, type);
     }
 
-    /// Defines a constant with the specified type and value.
+    /// Defines a constant with the specified `type` and `value`.
     ///
     /// Clients such as elaborators should use this method instead of {@link Context#register}.
     /// This lets the kernel type-check each client-produced term, ensuring consistency and
@@ -60,21 +59,27 @@ public enum Checker {
         cx.register(name, type, value);
     }
 
+    /// Infers the type of `term` in the context `cx`.
+    ///
+    /// @throws TypeError if `term` is not well-typed.
+    /// @throws IllegalArgumentException if `term` violates contract, e.g., it is not locally
+    ///         closed, or contains invalid constant or local variable references.
+    /// @see check
     public static @Closed Term infer(Context cx, @Closed Term term) throws TypeError {
         return switch (term) {
-            // ───────────────    ───────────────────────────────
+            // ---------------    -------------------------------
             // Γ ⊢ Type ⇒ Type    The type of Type is still Type.
             case Term.Univ _ -> term;
 
             // name : A ∈ Γ    If the context binds name with type A,
-            // ────────────    ───────────────────────────────────────
+            // ------------    ---------------------------------------
             // Γ ⊢ name ⇒ A    then the type of name is inferred as A.
             case Term.Const(String name, _) -> cx.expectConst(name).type();
             case Term.Local(Term.LocalId id, _) -> cx.expectLocal(id).type();
 
             // Γ ⊢ f ⇒ ∀(x : A). B      (1) If f is inferred to have type ∀(x : A). B,
             // Γ ⊢ a ⇐ A                (2) and a can be checked against A,
-            // ─────────────────────        ────────────────────────────────────────────
+            // ---------------------        --------------------------------------------
             // Γ ⊢ f a ⇒ B[x := a]          then f a is inferred to have type B[x := a].
             case Term.App(Term func, ImmutableSeq<Term> args, _) -> {
                 Term funcType = whnf(cx, infer(cx, func)); // (1)
@@ -89,9 +94,8 @@ public enum Checker {
                 }
 
                 if (index < args.size()) {
-                    throw TypeError.make(String.format("Cannot apply %s to %d more argument(s)",
-                                                       funcType, args.size() - index),
-                                         args.get(index).loc());
+                    throw TypeError.make(args.get(index).loc(),
+                                         "Cannot apply %s to %d more argument(s)", funcType, args.size() - index);
                 }
                 yield funcType;
             }
@@ -99,7 +103,7 @@ public enum Checker {
             // Γ        ⊢ A ⇐ Type              (1) If A is checked to be a well-formed type,
             // Γ, x : A ⊢ b ⇒ B                 (2) and when x : A is added to the context,
             //                                      b is inferred to have a well-formed type B,
-            // ─────────────────────────────        ───────────────────────────────────────────
+            // -----------------------------        -------------------------------------------
             // Γ ⊢ λ(x : A). b ⇒ ∀(x : A). B        then the lambda abstraction λ(x : A). b
             //                                      is inferred to have type ∀(x : A). B.
             case Term.Lam(String varName, Term type, Term body, _) -> {
@@ -113,7 +117,7 @@ public enum Checker {
             // Γ        ⊢ A ⇐ Type       (1) If A is checked to be a well-formed type,
             // Γ, x : A ⊢ B ⇐ Type       (2) and when x : A is added to the context,
             //                               B is checked to be a well-formed type,
-            // ──────────────────────        ────────────────────────────────────────────
+            // ----------------------        --------------------------------------------
             // Γ ⊢ ∀(x : A). B ⇒ Type        then the dependent function type ∀(x : A). B
             //                               is inferred to be a well-formed type.
             case Term.Pi(String varName, Term type, Term body, _) -> {
@@ -128,15 +132,28 @@ public enum Checker {
         };
     }
 
+    /// Check that `term` has the specified `type` in the context `cx`.
+    ///
+    /// @throws TypeError if `term` or `type` is not well-formed, or `term` does not have `type`.
+    /// @throws IllegalArgumentException if `term` violates contract, e.g., it is not locally
+    ///         closed, or contains invalid constant or local variable references.
+    /// @see infer
     public static void check(Context cx, @Closed Term term, @Closed Term type) throws TypeError {
         // Γ ⊢ t ⇒ A    If t is inferred to have type A,
-        // ─────────    ────────────────────────────────
+        // ---------    --------------------------------
         // Γ ⊢ t ⇐ A    then t can be checked against A.
         Term actualType = infer(cx, term);
         if (defEq(cx, actualType, type) == DefEq.NO) {
-            throw TypeError.make(String.format("Type mismatch: expected %s, got %s",
-                                               type, actualType),
-                                 term.loc());
+            TypeError err = TypeError.make(term.loc(), "Type mismatch: expected %s, got %s",
+                                           type, actualType);
+            try {
+                check(cx, type, Term.UNIV);
+            } catch (TypeError e) {
+                err.addTrace(type.loc(), "In fact, the expected type is not a well-formed type. "
+                                         + "This can be an implementation bug.");
+                err.addTrace(e.loc(), "When checking %s against Type: %s", type, e.getMessage());
+            }
+            throw err;
         }
     }
 
@@ -149,8 +166,9 @@ public enum Checker {
         return switch (Pair.of(term1, term2)) {
             case Pair(Term.Univ _, Term.Univ _) -> DefEq.YES;
             case Pair(Term.Var var1, Term.Var var2) -> {
-                assert !(var1 instanceof Term.Bound) : "Bound variable in @Closed term: " + term1;
-                assert !(var2 instanceof Term.Bound) : "Bound variable in @Closed term: " + term2;
+                if (var1 instanceof Term.Bound || var2 instanceof Term.Bound) {
+                    throw new IllegalArgumentException("Bound variable in @Closed term");
+                }
                 yield DefEq.from(var1.equals(var2));
             }
             case Pair(Term.App(Term func1, ImmutableSeq<Term> spine1, _),
@@ -406,7 +424,6 @@ public enum Checker {
         };
     }
 
-
     private static boolean occurs(Term term, Term.LocalId id) {
         return switch (term) {
             case Term.Local(Term.LocalId id1, _) -> id1 == id;
@@ -416,5 +433,9 @@ public enum Checker {
             case Term.Binder<?> binder ->
                 occurs(binder.type(), id) || occurs(binder.body(), id);
         };
+    }
+
+    private Checker() {
+        throw new AssertionError("No " + Checker.class.getCanonicalName() + "instances");
     }
 }

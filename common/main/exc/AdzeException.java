@@ -20,16 +20,16 @@ public abstract sealed class AdzeException
     permits TypeError, SyntaxError
 {
     @PreferFactory({"LexicalError.addTrace", "ParseError.addTrace", "TypeError.addTrace"})
-    public record Trace(String message, SourceLoc loc) implements ILocated {
+    public record Trace(SourceLoc loc, String message) implements ILocated {
         @Override
         public SourceLoc loc() {
             return loc;
         }
     }
 
-    public abstract AdzeException addTrace(String message, SourceLoc traceLoc);
+    public abstract AdzeException addTrace(SourceLoc traceLoc, String template, Object ...args);
 
-    public abstract AdzeException addTrace(String message);
+    public abstract AdzeException addTrace(String template, Object ...args);
 
     public final List<Trace> traces() {
         return tracesView;
@@ -40,13 +40,17 @@ public abstract sealed class AdzeException
         return loc;
     }
 
-    protected AdzeException(String message, SourceLoc loc) {
+    protected AdzeException(SourceLoc loc, String message) {
         super(message);
         this.loc = loc;
     }
 
-    protected final void addTraceImpl(String message, SourceLoc traceLoc) {
-        traces.add(new Trace(message, traceLoc));
+    protected final void addTraceImpl(SourceLoc traceLoc, String message) {
+        traces.add(new Trace(traceLoc, message));
+    }
+
+    protected final void addTraceImpl(SourceLoc traceLoc, String template, Object ...args) {
+        traces.add(new Trace(traceLoc, String.format(template, args)));
     }
 
     @Serial
