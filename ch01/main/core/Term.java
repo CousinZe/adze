@@ -18,10 +18,6 @@ import java.util.Objects;
 @PreferFactory({"konst", "local", "bound", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
     /// A variable term refers to a global constant, a local variable, or a bound variable.
-    ///
-    /// Variables are the only nodes inspected during substitution, opening, and closing; every
-    /// other node is rebuilt unchanged, except that descending under a binder shifts the
-    /// de Bruijn depth.
     sealed interface Var extends Term permits NamedVar, Bound {}
 
     /// A named variable term refers to a global constant or a local variable.
@@ -46,7 +42,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         T recreate(String varName, Term type, Term body, SourceLoc loc);
     }
 
-    /// An unique {@link Local} variable identifier utilizing JVM object identity.
+    /// Unique {@link Local} variable identifier utilizing JVM object identity.
     @ObjectIdentity
     @PreferFactory("Term.localId")
     final class LocalId {
