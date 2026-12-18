@@ -39,7 +39,7 @@ endif
 # Modules -- keep in sync with .idea/modules/*.iml and */main/module-info.java
 # ---------------------------------------------------------------------------
 
-MODULES := common ch01
+MODULES := common ch01 ch02
 
 common_JMOD := club.doki7.adze.common
 common_PKG  := club.doki7.adze
@@ -50,6 +50,11 @@ ch01_JMOD := club.doki7.adze.ch01
 ch01_PKG  := club.doki7.adze.ch01
 ch01_DEPS := common
 ch01_LIBS := kala
+
+ch02_JMOD := club.doki7.adze.ch02
+ch02_PKG  := club.doki7.adze.ch02
+ch02_DEPS := common
+ch02_LIBS := kala
 
 TEST_LIBS := junit
 TEST_READS := org.junit.jupiter.api org.junit.jupiter.params

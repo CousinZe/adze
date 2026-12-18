@@ -1,2 +1,4 @@
-# Adze: "Project-PL12" Pedagogical Dependently Typed Programming Language
+# Project-PL12 "Adze"
+
+> Pedagogical Dependently Typed Programming Language
 
