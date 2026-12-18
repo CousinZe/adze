@@ -1,7 +1,7 @@
 #import "template.typ": book
 
 #show: book.with(
-  title: [Dependently Typed #sym.lambda Calculus],
+  title: [Dependently Typed Lambda Calculus],
   subtitle: [Modern Java Implementation]
 )
 

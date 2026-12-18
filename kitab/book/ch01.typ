@@ -48,6 +48,12 @@
 
 // TODO: and here we'll discuss about TCB
 
-== Formalisation
+== Inference rules
+
+=== Judgments and inference rules
 
 // Finally we add sequent calculus formulas here to save students from NSAIDs pills :)
+
+=== Typing rules
+
+=== Operational semantics
