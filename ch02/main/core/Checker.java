@@ -213,9 +213,6 @@ public final class Checker {
                 if (result == DefEq.NO) {
                     yield DefEq.NO;
                 }
-                else if (result == DefEq.STUCK) {
-                    yield DefEq.STUCK;
-                }
 
                 for (int i = 0; i < spine1.size(); i++) {
                     DefEq argResult = defEq(cx, mcx, spine1.get(i), spine2.get(i));
@@ -298,16 +295,14 @@ public final class Checker {
 
     private static DefEq defEqMetaHeaded(Context cx, MContextR mcx,
                                          @Closed Term term1, @Closed Term term2) {
+        // Case 1: ?m₁ ≟ ?m₂
         if (term1 instanceof Term.Meta(Term.Id id1, _)
             && term2 instanceof Term.Meta(Term.Id id2, _))
         {
             return DefEq.from(id1 == id2, DefEq.STUCK);
         }
 
-        if (term1.equals(term2)) {
-            return DefEq.YES;
-        }
-
+        // Case 2: ?m a₁ ... aₙ ≟ ?m b₁ ... bₙ
         if (term1 instanceof Term.App(Term.Meta(Term.Id id1, _), ImmutableSeq<Term> spine1, _)
             && term2 instanceof Term.App(Term.Meta(Term.Id id2, _), ImmutableSeq<Term> spine2, _)
             && id1 == id2
@@ -315,12 +310,30 @@ public final class Checker {
         {
             for (int i = 0; i < spine1.size(); i++) {
                 if (defEq(cx, mcx, spine1.get(i), spine2.get(i)) != DefEq.YES) {
+                    // Look at this branch. Taking the following example:
+                    //
+                    //   ?m a b c ≟ ?m a b d
+                    //
+                    // At the first glance it may look like the two terms are not equal for sure,
+                    // since c ≠ d. But the unresolved meta variable ?m may change the situation.
+                    // For example, if ?m is solved to
+                    //
+                    //   ?m x y z = C  (or: ?m = λx y z. C, where x, y, z ∉ C)
+                    //
+                    // then we have
+                    //
+                    //   ?m a b c = C
+                    //   ?m a b d = C
+                    //
+                    // so in such cases, we should conclude with "stuck" instead of "no".
                     return DefEq.STUCK;
                 }
             }
             return DefEq.YES;
         }
 
+        // Other cases, such as ?m a₁ ... aₙ ≟ ?n b₁ ... bₘ, where ?m ≠ ?n or n ≠ m. Too little
+        // intel available, conclude with "stuck".
         return DefEq.STUCK;
     }
 

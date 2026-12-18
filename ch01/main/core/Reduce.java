@@ -124,7 +124,7 @@ public final class Reduce {
                 Term.Id var = Term.id(binder.varName());
                 Context cxBody = cx.fork().register(var, newType);
                 Term newBody = close(nf(cxBody, open(binder, var)), var);
-                yield binder.recreate(newType, newBody);
+                yield binder.recreate(binder.varName(), newType, newBody, binder.loc());
             }
         };
     }
@@ -171,7 +171,7 @@ public final class Reduce {
                         yield rest;
                     }
                 }
-                yield binder.recreate(newType, close(newBody, var));
+                yield binder.recreate(binder.varName(), newType, close(newBody, var), binder.loc());
             }
         };
     }

@@ -40,10 +40,6 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         Term body();
 
         T recreate(String varName, Term type, Term body, SourceLoc loc);
-
-        default T recreate(Term type, Term body) {
-            return recreate(varName(), type, body, loc());
-        }
     }
 
     /// Unique {@link Local} variable identifier utilizing JVM object identity.
