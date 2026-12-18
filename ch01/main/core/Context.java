@@ -46,7 +46,7 @@ public final class Context {
         /// The reduct is used as is, without type checking.
         ///
         /// @return the reduct, or `null` if an argument is not of a shape this builtin can reduce.
-        @Nullable @Closed Term reduce(Context cx, ImmutableSeq<Term> args);
+        @Nullable @Closed Term reduce(Context cx, Term.Const head, ImmutableSeq<Term> args);
     }
 
     /// Retrieves the builtin intrinsic with `name`.

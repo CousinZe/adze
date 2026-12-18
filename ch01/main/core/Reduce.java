@@ -43,14 +43,14 @@ public final class Reduce {
                         head = whnf(cx, instBinder(lam, args.get(index)));
                         index++;
                     }
-                    else if (head instanceof Term.Const(String name, _)
-                             && cx.lookupBuiltin(name) instanceof Context.Builtin builtin) {
+                    else if (head instanceof Term.Const konst
+                             && cx.lookupBuiltin(konst.name()) instanceof Context.Builtin builtin) {
                         if (builtin.arity() > args.size() - index) {
                             break;
                         }
 
                         @Nullable Term reduct =
-                            builtin.reduce(cx, args.drop(index).take(builtin.arity()));
+                            builtin.reduce(cx, konst, args.drop(index).take(builtin.arity()));
                         if (reduct == null) {
                             break;
                         }
@@ -95,14 +95,14 @@ public final class Reduce {
                         iter = nf(cx, instBinder(lam, newArgs.get(index)));
                         index++;
                     }
-                    else if (iter instanceof Term.Const(String name, _)
-                             && cx.lookupBuiltin(name) instanceof Context.Builtin builtin) {
+                    else if (iter instanceof Term.Const konst
+                             && cx.lookupBuiltin(konst.name()) instanceof Context.Builtin builtin) {
                         if (builtin.arity() > newArgs.size() - index) {
                             break;
                         }
 
                         @Nullable Term reduct =
-                            builtin.reduce(cx, newArgs.drop(index).take(builtin.arity()));
+                            builtin.reduce(cx, konst, newArgs.drop(index).take(builtin.arity()));
                         if (reduct == null) {
                             break;
                         }
