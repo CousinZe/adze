@@ -23,7 +23,7 @@ public class CheckerTest {
 
     @Nested
     @DisplayName("Substitution test")
-    class SubstTest {
+    class ReduceTest {
         @Test
         @DisplayName("Open-closing should be identity")
         void test1() {

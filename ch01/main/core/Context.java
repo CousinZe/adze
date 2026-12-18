@@ -3,6 +3,7 @@ package club.doki7.adze.ch01.core;
 import club.doki7.adze.ann.Closed;
 import club.doki7.adze.ann.PreferFactory;
 import club.doki7.adze.util.IdentityMap;
+import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -13,8 +14,48 @@ import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 /// Type checking context.
 @PreferFactory("make")
 public final class Context {
+    /// Variable's type and definition, if any.
+    ///
+    /// `value` is `null` for constants that were only declared (e.g., via postulating) and for
+    /// locals introduced by binders, which makes them neutral.
     @PreferFactory("Context.register")
     public record Entry(Term type, @Nullable Term value) {}
+
+    /// A builtin intrinsic: a constant whose value is computed by host code instead of being
+    /// given by a definition.
+    ///
+    /// Builtins let primitives such as natural number arithmetic reduce without an inductive type
+    /// and its eliminator. The kernel uses the output of {@link #reduce} without type checking it,
+    /// so a builtin is only as sound as its implementation.
+    @PreferFactory("Context.register")
+    public interface Builtin {
+        /// The type of the builtin, which must be a well-formed, globally closed type.
+        @Closed(GLOBAL) Term type();
+
+        /// The expected length of the argument list for this builtin, must be positive.
+        ///
+        /// For zero-arity builtins, use a constant without value instead.
+        int arity();
+
+        /// Reduces an application of this builtin.
+        ///
+        /// Arguments are passed as they appear in the application, unreduced; an implementation
+        /// that matches on their shape should reduce them with {@link Reduce#whnf(Context, Term)}
+        /// first.
+        ///
+        /// The reduct is used as is, without type checking.
+        ///
+        /// @return the reduct, or `null` if an argument is not of a shape this builtin can reduce.
+        @Nullable @Closed Term reduce(Context cx, ImmutableSeq<Term> args);
+    }
+
+    /// Retrieves the builtin intrinsic with `name`.
+    ///
+    /// @return the registered builtin, or `null` if no builtin with `name` is registered.
+    /// @see register(String, Builtin)
+    public @Nullable Builtin lookupBuiltin(String name) {
+        return builtins.get(name);
+    }
 
     /// Retrieves the entry for a named variable, asserting that it is registered.
     ///
@@ -52,62 +93,98 @@ public final class Context {
 
     /// Creates a fork of the current context.
     ///
-    /// The constant table is shared by reference: constants registered in either context after
-    /// forking are visible in both. Local variable entries use a persistent map, so locals added
-    /// to the fork do not affect the original.
+    /// The builtin table and constant table are shared by reference: builtins and constants
+    /// registered in either context after forking are visible in both. Locals added to the forked
+    /// context do not affect the original.
     ///
     /// Typical use: fork, register a bound variable as a local, type-check the body, then
     /// discard the fork.
     public Context fork() {
-        return new Context(consts, locals);
+        return new Context(builtins, consts, locals);
     }
 
+    /// Creates an empty context.
     public static Context make() {
-        return new Context();
+        return new Context(new HashMap<>(), new HashMap<>(), IdentityMap.empty());
     }
 
-    Context register(String name, @Closed(GLOBAL) Term type) {
-        if (consts.containsKey(name)) {
-            throw new IllegalArgumentException("Constant already registered in context: " + name);
+    /// Registers a builtin intrinsic `builtin` with `name`.
+    ///
+    /// This function is deliberately not public: builtin types and reducers are trusted and
+    /// bypass the kernel's type checking, so only code in this package may register them.
+    ///
+    /// @throws IllegalArgumentException if `name` is already registered as a builtin or constant,
+    ///         or if `builtin` has non-positive arity.
+    Context register(String name, Builtin builtin) {
+        if (builtin.arity() <= 0) {
+            throw new IllegalArgumentException("Builtin must have positive arity: " + name);
         }
+
+        checkBuiltinsAndConstants(name);
+        builtins.put(name, builtin);
+        return this;
+    }
+
+    /// Declares a constant `name` of type `type`, without a definition.
+    ///
+    /// @throws IllegalArgumentException if `name` is already registered as a builtin or constant.
+    Context register(String name, @Closed(GLOBAL) Term type) {
+        checkBuiltinsAndConstants(name);
         consts.put(name, new Entry(type, null));
         return this;
     }
 
+    /// Defines a constant `name` of type `type` with value `value`.
+    ///
+    /// @throws IllegalArgumentException if `name` is already registered as a builtin or constant.
     Context register(String name, @Closed(GLOBAL) Term type, @Closed(GLOBAL) Term value) {
-        if (consts.containsKey(name)) {
-            throw new IllegalArgumentException("Constant already registered in context: " + name);
-        }
+        checkBuiltinsAndConstants(name);
         consts.put(name, new Entry(type, value));
         return this;
     }
 
+    /// Registers a local variable `id` of type `type`, without a definition.
+    ///
+    /// @throws IllegalArgumentException if `id` is already registered.
     Context register(Term.LocalId id, @Closed Term type) {
-        if (locals.containsKey(id)) {
-            throw new IllegalArgumentException("Local variable already registered in context: " + id);
-        }
+        checkLocals(id);
         locals = locals.put(id, new Entry(type, null));
         return this;
     }
 
+    /// Registers a local variable `id` of type `type` with value `value`.
+    ///
+    /// @throws IllegalArgumentException if `id` is already registered.
     Context register(Term.LocalId id, @Closed Term type, @Closed Term value) {
-        if (locals.containsKey(id)) {
-            throw new IllegalArgumentException("Local variable already registered in context: " + id);
-        }
+        checkLocals(id);
         locals = locals.put(id, new Entry(type, value));
         return this;
     }
 
-    private Context() {
-        HashMap<String, Entry> consts = new HashMap<>();
-        this(consts, IdentityMap.empty());
-    }
-
-    private Context(HashMap<String, Entry> consts, IdentityMap<Term.LocalId, Entry> locals) {
+    private Context(HashMap<String, Builtin> builtins,
+                    HashMap<String, Entry> consts,
+                    IdentityMap<Term.LocalId, Entry> locals) {
+        this.builtins = builtins;
         this.consts = consts;
         this.locals = locals;
     }
 
+    private void checkBuiltinsAndConstants(String name) throws IllegalArgumentException {
+        if (builtins.containsKey(name)) {
+            throw new IllegalArgumentException("Builtin already registered: " + name);
+        }
+        if (consts.containsKey(name)) {
+            throw new IllegalArgumentException("Constant already registered in: " + name);
+        }
+    }
+
+    private void checkLocals(Term.LocalId id) throws IllegalArgumentException {
+        if (locals.containsKey(id)) {
+            throw new IllegalArgumentException("Local variable already registered: " + id);
+        }
+    }
+
+    private final HashMap<String, Builtin> builtins;
     private final HashMap<String, @Closed(GLOBAL) Entry> consts;
     private IdentityMap<Term.LocalId, @Closed Entry> locals;
 }

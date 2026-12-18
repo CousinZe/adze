@@ -24,14 +24,14 @@ Adze ("Project-PL12") is a pedagogical dependently typed programming language (b
   + Python >= 3.10+
   + GNU Make >= 3.81
   + POSIX-compliant shell with coreutils
-- Dependency management (`dependencies.py`): Run `python3 dependencies.py` to resolve Maven artifacts into `lib/<name>/` and regenerate `.idea/libraries/<name>.xml`.
+- Dependency management (`dependencies.py`): Run `python3 dependencies.py` to resolve Maven artefacts into `lib/<name>/` and regenerate `.idea/libraries/<name>.xml`.
   + Never hand-edit `.idea/libraries/*.xml`.
   + Never add or upgrade third-party dependencies in `dependencies.py` without explicit user approval.
 
 ### Validation Cadence
 
 - During editing: If JetBrains / IntelliJ IDEA MCP tools are connected, use IDE diagnostics to catch errors incrementally. Do not invoke `javac` or `make` after every single edit.
-- Upon completing edits: Use Intellij IDEA MCP `build_project` and `run_configuration` tool if available, and run `make compile && make test` (or `make test-<mod>`).
+- Upon completing edits: Use IntelliJ IDEA MCP `build_project` and `run_configuration` tool if available, and run `make compile && make test` (or `make test-<mod>`).
 - Javadoc validation: After substantial edits to `///` documentation comments, run `make doc`.
 - Windows CLI note: `Makefile` recipes assume a POSIX shell (`set -e`, `rm`, `cp`, `sed`). On Windows, invoke `make` under Git Bash / MSYS2 rather than bare `cmd`.
 
