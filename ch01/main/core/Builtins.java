@@ -237,7 +237,8 @@ public final class Builtins {
         /// Γ, n : Nat ⊢ step n : m n -> m (suc n)      (3) and step handles successors,
         /// Γ ⊢ n : Nat                                 (4) and n is a natural number,
         /// --------------------------------------          ----------------------------------------
-        /// Γ ⊢ nat_elim m base step n : m n                then nat_elim m base step n has type m n.
+        /// Γ ⊢ nat_elim m base step n : m n                then nat_elim m base step n has type
+        ///                                                 m n.
         /// ```
         ///
         /// Pseudocode:
@@ -261,10 +262,11 @@ public final class Builtins {
         /// Computation rule:
         ///
         /// ```rocq
-        /// nat_elim m base step n := match n with
+        /// nat_elim m base step n :=
+        ///   match n with
         ///   | zero => base
         ///   | suc n' => step n' (nat_elim m base step n')
-        /// end.
+        ///   end.
         /// ```
         @Override
         public @Nullable @Closed Term reduce(Context cx, Term.Const head, ImmutableSeq<Term> args) {
@@ -423,14 +425,14 @@ public final class Builtins {
         /// Elimination rule:
         ///
         /// ```text
-        /// Γ ⊢ A : Type                             (1) If A is a well-formed type,
-        /// Γ ⊢ x : A                                (2) and x has type A,
-        /// Γ, y : A, q : Eq A x y ⊢ P y q : Type    (3) and P is a motive over equality,
-        /// Γ ⊢ p : P x (refl A x)                   (4) and p handles reflexivity,
-        /// Γ ⊢ y : A                                (5) and y has type A,
-        /// Γ ⊢ q : Eq A x y                         (6) and q is a proof of Eq A x y,
-        /// -------------------------------------    ------------------------------------
-        /// Γ ⊢ J A x P p y q : P y q                then J A x P p y q has type P y q.
+        /// Γ ⊢ A : Type                               (1) If A is a well-formed type,
+        /// Γ ⊢ x : A                                  (2) and x has type A,
+        /// Γ, y : A, q : Eq A x y ⊢ P y q : Type      (3) and P is a motive over equality,
+        /// Γ ⊢ p : P x (refl A x)                     (4) and p handles reflexivity,
+        /// Γ ⊢ y : A                                  (5) and y has type A,
+        /// Γ ⊢ q : Eq A x y                           (6) and q is a proof of Eq A x y,
+        /// -------------------------------------          ------------------------------------
+        /// Γ ⊢ J A x P p y q : P y q                      then J A x P p y q has type P y q.
         /// ```
         ///
         /// Pseudocode:
