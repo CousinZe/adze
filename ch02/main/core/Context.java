@@ -53,12 +53,13 @@ public final class Context {
         /// The application `head args...` is expected to be well-typed in `cx`, and `args` has
         /// exactly {@link #arity()} elements. Arguments are passed as they appear in the
         /// application, unreduced; an implementation that matches on their shape should reduce
-        /// them with {@link Reduce#whnf(Context, Term)} first.
+        /// them with {@link Reduce#whnf(Context, MContextR, Term)} first.
         ///
         /// The reduct is used as is, without type checking.
         ///
         /// @return the reduct, or `null` if an argument is not of a shape this builtin can reduce.
-        @Nullable @Closed Term reduce(Context cx, Term.Const head, ImmutableSeq<Term> args);
+        @Nullable @Closed Term reduce(Context cx, MContextR mcx, Term.Const head,
+                                      ImmutableSeq<Term> args);
     }
 
     /// Retrieves the builtin intrinsic with `name`.

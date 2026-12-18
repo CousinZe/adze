@@ -55,7 +55,7 @@ public final class Reduce {
                         }
 
                         @Nullable Term reduct =
-                            builtin.reduce(cx, konst, args.drop(index).take(builtin.arity()));
+                            builtin.reduce(cx, mcx, konst, args.drop(index).take(builtin.arity()));
                         if (reduct == null) {
                             break;
                         }

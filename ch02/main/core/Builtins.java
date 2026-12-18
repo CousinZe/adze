@@ -1,9 +1,6 @@
 package club.doki7.adze.ch02.core;
 
 import club.doki7.adze.ann.Closed;
-import club.doki7.adze.ch02.core.Context;
-import club.doki7.adze.ch02.core.Reduce;
-import club.doki7.adze.ch02.core.Term;
 import club.doki7.adze.util.SourceLoc;
 import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
@@ -273,13 +270,14 @@ public final class Builtins {
         ///   end.
         /// ```
         @Override
-        public @Nullable @Closed Term reduce(Context cx, Term.Const head, ImmutableSeq<Term> args) {
+        public @Nullable @Closed Term reduce(Context cx, MContextR mcx, Term.Const head,
+                                             ImmutableSeq<Term> args) {
             Term m = args.get(0);
             Term base = args.get(1);
             Term step = args.get(2);
             Term n = args.get(3);
 
-            return switch (Reduce.whnf(cx, n)) {
+            return switch (Reduce.whnf(cx, mcx, n)) {
                 case Term.Const(String name, _) when name.equals("zero") -> base;
                 case Term.App(Term.Const(String name, _), ImmutableSeq<Term> spine, _)
                     when name.equals("suc") && spine.size() == 1 -> {
@@ -359,13 +357,14 @@ public final class Builtins {
         ///   end.
         /// ```
         @Override
-        public @Nullable @Closed Term reduce(Context cx, Term.Const head, ImmutableSeq<Term> args) {
+        public @Nullable @Closed Term reduce(Context cx, MContextR mcx, Term.Const head,
+                                             ImmutableSeq<Term> args) {
             Term a = args.get(0);
             Term motive = args.get(1);
             Term base = args.get(2);
             Term step = args.get(3);
-            Term length = Reduce.whnf(cx, args.get(4));
-            Term vector = Reduce.whnf(cx, args.get(5));
+            Term length = Reduce.whnf(cx, mcx, args.get(4));
+            Term vector = Reduce.whnf(cx, mcx, args.get(5));
 
             if (length instanceof Term.Const(String name, _) && name.equals("zero")) {
                 return vector instanceof Term.App(Term.Const(String name1, _),
@@ -466,8 +465,9 @@ public final class Builtins {
         ///   end.
         /// ```
         @Override
-        public @Nullable @Closed Term reduce(Context cx, Term.Const head, ImmutableSeq<Term> args) {
-            Term proof = Reduce.whnf(cx, args.get(5));
+        public @Nullable @Closed Term reduce(Context cx, MContextR mcx, Term.Const head,
+                                             ImmutableSeq<Term> args) {
+            Term proof = Reduce.whnf(cx, mcx, args.get(5));
             if (proof instanceof Term.App(Term.Const(String name, _),
                                           ImmutableSeq<Term> proofArgs, _)
                 && name.equals("refl") && proofArgs.size() == 2)

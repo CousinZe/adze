@@ -13,8 +13,8 @@ import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 public final class Checker {
     /// Definitional equality result.
     ///
-    /// The current {@link DefEq} `enum` is not very funny yet, but we'll add a third member in the
-    /// next part.
+    /// `YES` and `NO` mean the two terms are or are not definitionally equal. `STUCK` means
+    /// equality depends on an unsolved meta variable and cannot be decided yet.
     public enum DefEq {
         YES, NO, STUCK;
 
@@ -86,6 +86,10 @@ public final class Checker {
                 yield cx.expectConst(name).type();
             }
             case Term.Local(Term.Id id, _) -> cx.expectLocal(id).type();
+
+            // ?m : A ∈ M    If the meta context binds ?m with type A,
+            // ----------    --------------------------------------
+            // Γ ⊢ ?m ⇒ A    then the type of ?m is inferred as A.
             case Term.Meta(Term.Id id, _) -> mcx.expect(id).type();
 
             // Γ ⊢ f ⇒ ∀(x : A). B      (1) If f is inferred to have type ∀(x : A). B,
@@ -155,29 +159,46 @@ public final class Checker {
         // ---------    --------------------------------
         // Γ ⊢ t ⇐ A    then t can be checked against A.
         Term actualType = infer(cx, mcx, term);
-        if (defEq(cx, mcx, actualType, type) != DefEq.YES) {
-            TypeError err = TypeError.make(term.loc(), "Type mismatch: expected %s, got %s",
-                                           type, actualType);
-            try {
-                check(cx, mcx, type, Term.UNIV);
-            } catch (TypeError e) {
-                err.addTrace(type.loc(), "In fact, the expected type is not a well-formed type. "
-                                         + "This can be an implementation bug.");
-                err.addTrace(e.loc(), "When checking %s against Type: %s", type, e.getMessage());
+        switch (defEq(cx, mcx, actualType, type)) {
+            case YES -> {}
+            case STUCK ->
+                throw TypeError.make(term.loc(),
+                                     "Cannot decide definitional equality: expected %s, got %s "
+                                     + "(unsolved meta variables)", type, actualType);
+            case NO -> {
+                TypeError err = TypeError.make(term.loc(), "Type mismatch: expected %s, got %s",
+                                               type, actualType);
+                try {
+                    check(cx, mcx, type, Term.UNIV);
+                } catch (TypeError e) {
+                    err.addTrace(type.loc(),
+                                 "In fact, the expected type is not a well-formed type. "
+                                 + "This can be an implementation bug.");
+                    err.addTrace(e.loc(), "When checking %s against Type: %s",
+                                 type, e.getMessage());
+                }
+                throw err;
             }
-            throw err;
         }
     }
 
     /// Check the definitional equality of two terms in a context using WHNF, with respect to
     /// η-expansion.
+    ///
+    /// Returns {@link DefEq#STUCK} when equality depends on an unsolved meta variable.
     public static DefEq defEq(Context cx, MContextR mcx, @Closed Term term1, @Closed Term term2) {
         term1 = Reduce.whnf(cx, mcx, term1);
         term2 = Reduce.whnf(cx, mcx, term2);
 
+        if (term1 instanceof Term.Bound || term2 instanceof Term.Bound) {
+            throw new IllegalArgumentException("Bound variable in @Closed term");
+        }
+
+        if (isMetaHeaded(term1) || isMetaHeaded(term2)) {
+            return defEqMetaHeaded(cx, mcx, term1, term2);
+        }
+
         return switch (Pair.of(term1, term2)) {
-            case Pair(Term.Bound _, _), Pair(_, Term.Bound _) ->
-                throw new IllegalArgumentException("Bound variable in @Closed term");
             case Pair(Term.Univ _, Term.Univ _) -> DefEq.YES;
             case Pair(Term.NamedVar var1, Term.NamedVar var2) -> {
                 yield DefEq.from(var1.equals(var2));
@@ -188,26 +209,45 @@ public final class Checker {
                     yield DefEq.NO;
                 }
 
-                for (int i = 0; i < spine1.size(); i++) {
-                    if (defEq(cx, mcx, spine1.get(i), spine2.get(i)) == DefEq.NO) {
-                        yield DefEq.NO;
-                    }
+                DefEq result = defEq(cx, mcx, func1, func2);
+                if (result == DefEq.NO) {
+                    yield DefEq.NO;
+                }
+                else if (result == DefEq.STUCK) {
+                    yield DefEq.STUCK;
                 }
 
-                yield DefEq.YES;
+                for (int i = 0; i < spine1.size(); i++) {
+                    DefEq argResult = defEq(cx, mcx, spine1.get(i), spine2.get(i));
+                    if (argResult == DefEq.NO) {
+                        yield DefEq.NO;
+                    }
+                    else if (argResult == DefEq.STUCK) {
+                        result = DefEq.STUCK;
+                    }
+                }
+                yield result;
             }
             case Pair(Term.Binder<?> binder1, Term.Binder<?> binder2) -> {
                 if (binder1.getClass() != binder2.getClass()) {
                     yield DefEq.NO;
                 }
 
-                if (defEq(cx, mcx, binder1.type(), binder2.type()) == DefEq.NO) {
+                DefEq typeResult = defEq(cx, mcx, binder1.type(), binder2.type());
+                if (typeResult == DefEq.NO) {
                     yield DefEq.NO;
                 }
 
                 Term.Id var = Term.id(binder1.varName());
                 Context cxBody = cx.fork().register(var, binder1.type());
-                yield defEq(cxBody, mcx, Reduce.open(binder1, var), Reduce.open(binder2, var));
+                DefEq bodyResult = defEq(cxBody, mcx,
+                                         Reduce.open(binder1, var), Reduce.open(binder2, var));
+                if (bodyResult == DefEq.NO) {
+                    yield DefEq.NO;
+                }
+                yield typeResult == DefEq.STUCK || bodyResult == DefEq.STUCK
+                    ? DefEq.STUCK
+                    : DefEq.YES;
             }
             case Pair(Term.Lam lam, Term other) -> {
                 // There are cases that one term is a lambda and the other is not, but they are
@@ -250,6 +290,38 @@ public final class Checker {
             case Pair(Term other, Term.Lam lam) -> defEq(cx, mcx, lam, other);
             default -> DefEq.NO;
         };
+    }
+
+    private static boolean isMetaHeaded(Term term) {
+        return term instanceof Term.Meta || term instanceof Term.App(Term.Meta _, _, _);
+    }
+
+    private static DefEq defEqMetaHeaded(Context cx, MContextR mcx,
+                                         @Closed Term term1, @Closed Term term2) {
+        if (term1 instanceof Term.Meta(Term.Id id1, _)
+            && term2 instanceof Term.Meta(Term.Id id2, _))
+        {
+            return DefEq.from(id1 == id2, DefEq.STUCK);
+        }
+
+        if (term1.equals(term2)) {
+            return DefEq.YES;
+        }
+
+        if (term1 instanceof Term.App(Term.Meta(Term.Id id1, _), ImmutableSeq<Term> spine1, _)
+            && term2 instanceof Term.App(Term.Meta(Term.Id id2, _), ImmutableSeq<Term> spine2, _)
+            && id1 == id2
+            && spine1.size() == spine2.size())
+        {
+            for (int i = 0; i < spine1.size(); i++) {
+                if (defEq(cx, mcx, spine1.get(i), spine2.get(i)) != DefEq.YES) {
+                    return DefEq.STUCK;
+                }
+            }
+            return DefEq.YES;
+        }
+
+        return DefEq.STUCK;
     }
 
     private Checker() {
