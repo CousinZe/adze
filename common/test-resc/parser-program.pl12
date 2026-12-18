@@ -1,0 +1,18 @@
+(* A small, ordinary program exercising the declarations used by the parser. *)
+Import Prelude.
+
+Axiom Nat : Type.
+
+Inductive List {A : Type} : Type :=
+  | nil : List A
+  | cons (head : A) (tail : List A) : List A -> List A.
+
+Definition id {A : Type} (x : A) : A := x.
+
+Definition map {A B : Type} (f : A -> B) (xs : List A) : List B :=
+  match xs with
+  | nil => nil
+  | cons x xs => cons (f x) (map f xs)
+  end.
+
+Check forall {A : Type}, A -> A.

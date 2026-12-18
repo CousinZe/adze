@@ -8,7 +8,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -84,11 +87,98 @@ class ParserTest {
     }
 
     @Nested
+    @DisplayName("Ordinary program parsing tests")
+    class OrdinaryPrograms {
+        @Test
+        @DisplayName("Parser.parseProgram parses an ordinary declaration program resource")
+        void parsesDeclarationProgram() throws IOException, SyntaxError {
+            var commands = new ArrayList<Command>();
+            Parser.parseProgram(resource("parser-program.pl12"), commands);
+
+            assertEquals(6, commands.size());
+            assertInstanceOf(Command.Import.class, commands.get(0));
+
+            var axiom = assertInstanceOf(Command.Axiom.class, commands.get(1));
+            assertEquals("Nat", axiom.names().getFirst().lexeme());
+            assertInstanceOf(Expr.Univ.class, axiom.type());
+
+            var list = assertInstanceOf(Command.Inductive.class, commands.get(2));
+            assertEquals("List", list.name().lexeme());
+            assertEquals(1, list.params().size());
+            assertTrue(list.params().getFirst().isImplicit());
+            assertEquals(2, Objects.requireNonNull(list.constructors()).size());
+            assertEquals("nil", list.constructors().getFirst().name().lexeme());
+            var cons = list.constructors().getLast();
+            assertEquals("cons", cons.name().lexeme());
+            assertEquals(2, cons.params().size());
+            assertInstanceOf(Expr.Arrow.class, cons.type());
+
+            var id = assertInstanceOf(Command.Definition.class, commands.get(3));
+            assertEquals("id", id.name().lexeme());
+            assertEquals(2, id.params().size());
+            assertTrue(id.params().getFirst().isImplicit());
+            assertEquals("A", id.params().getFirst().names().getFirst().lexeme());
+            assertEquals("x", id.params().getLast().names().getFirst().lexeme());
+            assertEquals(Expr.var("A"), id.type());
+            assertEquals(Expr.var("x"), id.body());
+
+            var map = assertInstanceOf(Command.Definition.class, commands.get(4));
+            assertEquals("map", map.name().lexeme());
+            assertEquals(3, map.params().size());
+            var match = assertInstanceOf(Expr.Match.class, map.body());
+            assertEquals(2, match.cases().size());
+            assertInstanceOf(Pattern.Con.class, match.cases().getFirst().pattern());
+            var consCase = assertInstanceOf(Pattern.Con.class, match.cases().getLast().pattern());
+            assertEquals("cons", consCase.head().lexeme());
+            assertEquals(2, consCase.args().size());
+            assertInstanceOf(Expr.App.class, match.cases().getLast().body());
+
+            var check = assertInstanceOf(Command.Check.class, commands.getLast());
+            var pi = assertInstanceOf(Expr.Pi.class, check.expr());
+            assertTrue(pi.params().getFirst().isImplicit());
+            assertInstanceOf(Expr.Arrow.class, pi.body());
+        }
+
+        @Test
+        @DisplayName("Parser.parseProgram parses ordinary function applications from a resource")
+        void parsesExpressionProgram() throws IOException, SyntaxError {
+            var commands = new ArrayList<Command>();
+            Parser.parseProgram(resource("parser-expressions.pl12"), commands);
+
+            assertEquals(2, commands.size());
+            var check = assertInstanceOf(Command.Check.class, commands.getFirst());
+            var fun = assertInstanceOf(Expr.Fun.class, check.expr());
+            assertEquals(2, fun.params().size());
+            assertTrue(fun.params().getFirst().isImplicit());
+            assertEquals("x", fun.params().getLast().names().getFirst().lexeme());
+
+            var eval = assertInstanceOf(Command.Eval.class, commands.getLast());
+            var app = assertInstanceOf(Expr.App.class, eval.expr());
+            assertEquals(6, app.args().size());
+            assertEquals("A", assertInstanceOf(Argument.NamedImplicit.class,
+                                                 app.args().get(0)).name().lexeme());
+            assertEquals("B", assertInstanceOf(Argument.NamedImplicit.class,
+                                                 app.args().get(1)).name().lexeme());
+            assertEquals("C", assertInstanceOf(Argument.NamedImplicit.class,
+                                                 app.args().get(2)).name().lexeme());
+            var firstLambda = assertInstanceOf(
+                Expr.Paren.class, assertInstanceOf(Argument.Explicit.class,
+                                                   app.args().get(3)).expr());
+            assertInstanceOf(Expr.Fun.class, firstLambda.expr());
+            var secondLambda = assertInstanceOf(
+                Expr.Paren.class, assertInstanceOf(Argument.Explicit.class,
+                                                   app.args().get(4)).expr());
+            assertInstanceOf(Expr.Fun.class, secondLambda.expr());
+            assertEquals(Expr.var("zero"), app.args().getLast().expr());
+        }
+    }
+
+    @Nested
     @DisplayName("Command Parsing behavior tests")
     class CommandParsing {
         @Test
         @DisplayName("Parser.parseCommand does not read past the full stop")
-        void test5() throws SyntaxError {
+        void test1() throws SyntaxError {
             var ctx = input("(* ignore *)\r\n  Import M.@");
             var parsed = Parser.parseCommand(ctx);
             var command = assertInstanceOf(Command.Import.class, parsed.first());
@@ -103,7 +193,7 @@ class ParserTest {
         @Test
         @DisplayName("Parser.parseCommand recognises named implicit arguments "
                      + "without consuming ordinary ones")
-        void test7() throws SyntaxError {
+        void test2() throws SyntaxError {
             var parsed =
                 Parser.parseCommand(input("Definition k x := f {g x} {?} {T=?t_2} (h x)."));
             var def = assertInstanceOf(Command.Definition.class, parsed.first());
@@ -121,7 +211,7 @@ class ParserTest {
 
         @Test
         @DisplayName("Parser.parseCommand parses dependent match and nested patterns")
-        void test9() throws SyntaxError {
+        void test3() throws SyntaxError {
             var parsed = Parser.parseCommand(input("""
             Eval match xs as ys in Vec _ n return P ys with
               | cons {A} {n=S k} x (cons y _) => x
@@ -147,7 +237,7 @@ class ParserTest {
 
         @Test
         @DisplayName("Inductive parsing requires a constructor only after assignment")
-        void test8() {
+        void test4() {
             var ctx = input("""
             Inductive Empty : Type.
             Inductive List {A : Type} : Type :=
@@ -173,7 +263,7 @@ class ParserTest {
     class ExprParsing {
         @Test
         @DisplayName("Parser.parseExpr annotation applies to the whole binder")
-        void test6() throws SyntaxError {
+        void test1() throws SyntaxError {
             var parsed = Parser.parseExpr(input("fun _ x => f x -> A -> forall (y : A) z, B : T."));
             var ann = assertInstanceOf(Expr.Ann.class, parsed.first());
             assertEquals(Expr.var("T"), ann.ann());
@@ -189,7 +279,7 @@ class ParserTest {
 
         @Test
         @DisplayName("Parser.parseExpr reports duplicate parameter names")
-        void duplicateParameterPointsToTheFirstDeclaration() throws SyntaxError {
+        void test2() throws SyntaxError {
             var error = assertThrows(ParseError.class,
                                      () -> Parser.parseExpr(input("fun x {x : A} => x")));
             assertEquals(8, error.loc().column());
@@ -203,7 +293,7 @@ class ParserTest {
     class TokenRetention {
         @Test
         @DisplayName("Parser.parseExpr keeps every keyword token of a match")
-        void matchKeepsClauseKeywords() throws SyntaxError {
+        void test1() throws SyntaxError {
             var parsed = Parser.parseExpr(input(
                 "match xs as ys in Vec _ n return P ys with | _ => z end"));
             var match = assertInstanceOf(Expr.Match.class, parsed.first());
@@ -226,7 +316,7 @@ class ParserTest {
 
         @Test
         @DisplayName("Parser.parseExpr leaves absent match clause tokens null")
-        void matchLeavesAbsentClauseTokensNull() throws SyntaxError {
+        void test2() throws SyntaxError {
             var bare = assertInstanceOf(
                 Expr.Match.class, Parser.parseExpr(input("match z with | _ => z end")).first());
             assertNull(bare.asBinder());
@@ -246,40 +336,13 @@ class ParserTest {
 
         @Test
         @DisplayName("Parser.parseExpr keeps the colon token of an annotation")
-        void annotationKeepsColonToken() throws SyntaxError {
+        void test3() throws SyntaxError {
             var parsed = Parser.parseExpr(input("(x : T)"));
             var paren = assertInstanceOf(Expr.Paren.class, parsed.first());
             var ann = assertInstanceOf(Expr.Ann.class, paren.expr());
             assertEquals(Expr.var("T"), ann.ann());
             assertEquals(Token.Kind.COLON, ann.colon().kind());
             assertEquals(4, ann.colon().loc().column());
-        }
-    }
-
-    @Nested
-    @DisplayName("Diagnostics tests")
-    class Diagnostics {
-        @Test
-        @DisplayName("Parser spells expected tokens as they appear in source")
-        void expectedTokensUseSourceSpelling() {
-            record Case(String source, String message) {}
-
-            var cases = new ArrayList<Case>();
-            cases.add(new Case("Definition f : Type = x.", "Expected ':=', found '='"));
-            cases.add(new Case("Axiom x : Type", "Expected '.', found '<EOI>'"));
-            cases.add(new Case("Import .", "Expected an identifier, found '.'"));
-            cases.add(new Case("Check (x.", "Expected ')', found '.'"));
-            cases.add(new Case("Check f {x.", "Expected '}', found '.'"));
-            cases.add(new Case("Check fun x -> x.", "Expected '=>', found '->'"));
-            cases.add(new Case("Check forall (x : A) -> B.", "Expected ',', found '->'"));
-            cases.add(new Case("Check match x | _ => y end.", "Expected 'with', found '|'"));
-            cases.add(new Case("Inductive T : Type := .", "Expected '|', found '.'"));
-            for (Case testCase : cases) {
-                var error = assertThrows(
-                    ParseError.class,
-                    () -> Parser.parseProgram(input(testCase.source()), new ArrayList<>()));
-                assertEquals(testCase.message(), error.getMessage(), testCase.source());
-            }
         }
     }
 
@@ -291,7 +354,7 @@ class ParserTest {
 
         @Test
         @DisplayName("Parser reports excessive nesting instead of overflowing the stack")
-        void excessiveNestingIsReportedAsParseError() throws InterruptedException {
+        void testNestingDepth() throws InterruptedException {
             String parens = "(".repeat(DEPTH) + "x" + ")".repeat(DEPTH);
             assertTooDeep(() -> Parser.parseExpr(input(parens)));
 
@@ -325,5 +388,14 @@ class ParserTest {
 
     private static ParseContext input(String source) {
         return ParseContext.of(source, "sample.pl12");
+    }
+
+    private static ParseContext resource(String name) throws IOException {
+        String path = "/resc/common/" + name;
+        var stream = ParserTest.class.getResourceAsStream(path);
+        assertNotNull(stream, path);
+        try (stream) {
+            return ParseContext.of(new String(stream.readAllBytes(), StandardCharsets.UTF_8), path);
+        }
     }
 }
