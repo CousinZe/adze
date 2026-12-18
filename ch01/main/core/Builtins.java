@@ -9,6 +9,7 @@ import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 
 
 public final class Builtins {
+    /// Installs the built-in types, constructors and eliminators into `cx`.
     public static void install(Context cx) {
         cx.register("Nat", NAT_TYPE)
             .register("zero", ZERO_TYPE)
@@ -57,43 +58,144 @@ public final class Builtins {
     private static final Term.Const NAT_ELIM = konst("nat_elim");
     private static final Term.Const VEC_ELIM = konst("vec_elim");
 
-    /// ```coq
+    /// Type of natural number `Nat`.
+    ///
+    /// Formation rule:
+    ///
+    /// ```text
+    /// --------------    --------------------------
+    /// Γ ⊢ Nat : Type    Nat is a well-formed type.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// Nat : Type.
     /// ```
     private static final @Closed(GLOBAL) Term NAT_TYPE;
 
-    /// ```coq
+    /// Type of `Nat`'s constructor `zero`.
+    ///
+    /// Introduction rule:
+    ///
+    /// ```text
+    /// --------------    --------------
+    /// Γ ⊢ zero : Nat    zero is a Nat.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// zero : Nat.
     /// ```
     private static final @Closed(GLOBAL) Term ZERO_TYPE;
 
-    /// ```coq
+    /// Type of `Nat`'s constructor `suc`.
+    ///
+    /// Introduction rule:
+    ///
+    /// ```text
+    /// Γ ⊢ n : Nat        If n is a Nat,
+    /// ---------------    --------------------
+    /// Γ ⊢ suc n : Nat    then suc n is a Nat.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// suc : Nat -> Nat.
     /// ```
     private static final @Closed(GLOBAL) Term SUC_TYPE;
 
-    /// ```coq
+    /// Type of dependent vector `Vec`.
+    ///
+    /// Formation rule:
+    ///
+    /// ```text
+    /// Γ ⊢ A : Type            (1) If A is a well-formed type,
+    /// Γ ⊢ n : Nat             (2) and n is a natural number,
+    /// ------------------          -----------------------------------
+    /// Γ ⊢ Vec A n : Type          then Vec A n is a well-formed type.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// Vec : Type -> Nat -> Type.
     /// ```
     private static final @Closed(GLOBAL) Term VEC_TYPE;
 
-    /// ```coq
+    /// Type of `Vec`'s constructor `vnil`.
+    ///
+    /// Introduction rule:
+    ///
+    /// ```text
+    /// Γ ⊢ A : Type                 If A is a well-formed type,
+    /// -----------------------      ---------------------------------------
+    /// Γ ⊢ vnil A : Vec A zero      then vnil A is a vector of length zero.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// vnil : forall (A : Type), Vec A zero.
     /// ```
     private static final @Closed(GLOBAL) Term NIL_TYPE;
 
-    /// ```coq
+    /// Type of `Vec`'s constructor `vcons`.
+    ///
+    /// Introduction rule:
+    ///
+    /// ```text
+    /// Γ ⊢ A : Type                            (1) If A is a well-formed type,
+    /// Γ ⊢ n : Nat                             (2) and n is a natural number,
+    /// Γ ⊢ a : A                               (3) and a has type A,
+    /// Γ ⊢ xs : Vec A n                        (4) and xs has type Vec A n,
+    /// ----------------------------------          -------------------------------------------
+    /// Γ ⊢ vcons A n a xs : Vec A (suc n)          then vcons A n a xs has type Vec A (suc n).
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// vcons : forall (A : Type) (n : Nat),
     ///         A -> Vec A n -> Vec A (suc n).
     /// ```
     private static final @Closed(GLOBAL) Term CONS_TYPE;
 
-    /// ```coq
+    /// Type of equality `Eq`.
+    ///
+    /// Formation rule:
+    ///
+    /// ```text
+    /// Γ ⊢ A : Type           (1) If A is a well-formed type,
+    /// Γ ⊢ x : A              (2) and x has type A,
+    /// Γ ⊢ y : A              (3) and y has type A,
+    /// -------------------        ------------------------------------
+    /// Γ ⊢ Eq A x y : Type        then Eq A x y is a well-formed type.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// Eq : forall (A : Type), A -> A -> Type.
     /// ```
     private static final @Closed(GLOBAL) Term EQ_TYPE;
 
-    /// ```coq
+    /// Type of `Eq`'s constructor `refl`.
+    ///
+    /// Introduction rule:
+    ///
+    /// ```text
+    /// Γ ⊢ A : Type               (1) If A is a well-formed type,
+    /// Γ ⊢ x : A                  (2) and x has type A,
+    /// -----------------------        --------------------------------
+    /// Γ ⊢ refl A x : Eq A x x        then refl A x has type Eq A x x.
+    /// ```
+    ///
+    /// Pseudocode:
+    ///
+    /// ```rocq
     /// refl : forall (A : Type) (x : A), Eq A x x.
     /// ```
     private static final @Closed(GLOBAL) Term REFL_TYPE;
@@ -127,12 +229,24 @@ public final class Builtins {
     private enum NatElim implements Context.Builtin {
         NAT_ELIM;
 
-        /// ```coq
-        /// nat_elim : ∀(m : Nat -> Type),
-        ///            ∀(base : m zero),
-        ///            ∀(step : ∀(n : Nat), m n -> m (suc n)),
-        ///            ∀(n : Nat),
-        ///            m n
+        /// Elimination rule:
+        ///
+        /// ```text
+        /// Γ ⊢ m : Nat -> Type                         (1) If m is a motive over Nat,
+        /// Γ ⊢ base : m zero                           (2) and base handles zero,
+        /// Γ, n : Nat ⊢ step n : m n -> m (suc n)      (3) and step handles successors,
+        /// Γ ⊢ n : Nat                                 (4) and n is a natural number,
+        /// --------------------------------------          ----------------------------------------
+        /// Γ ⊢ nat_elim m base step n : m n                then nat_elim m base step n has type m n.
+        /// ```
+        ///
+        /// Pseudocode:
+        ///
+        /// ```rocq
+        /// nat_elim : forall (m : Nat -> Type),
+        ///            m zero ->
+        ///            (forall (n : Nat), m n -> m (suc n)) ->
+        ///            forall (n : Nat), m n.
         /// ```
         @Override
         public @Closed(GLOBAL) Term type() {
@@ -144,7 +258,9 @@ public final class Builtins {
             return 4;
         }
 
-        /// ```coq
+        /// Computation rule:
+        ///
+        /// ```rocq
         /// nat_elim m base step n := match n with
         ///   | zero => base
         ///   | suc n' => step n' (nat_elim m base step n')
@@ -191,13 +307,30 @@ public final class Builtins {
     private enum VecElim implements Context.Builtin {
         VEC_ELIM;
 
-        /// ```coq
-        /// vec_elim : ∀(A : Type),
-        ///            ∀(P : ∀(n : Nat), Vec A n -> Type),
-        ///            P zero (vnil A),
-        ///            ∀(n : Nat), ∀(xs : Vec A n), ∀(a : A),
-        ///            P n xs -> P (suc n) (vcons A n a xs),
-        ///            ∀(n : Nat), ∀(xs : Vec A n), P n xs
+        /// Elimination rule:
+        ///
+        /// ```text
+        /// Γ ⊢ A : Type                                  (1) If A is a well-formed type,
+        /// Γ ⊢ P : ∀(n : Nat). Vec A n -> Type           (2) and P is a motive over Vec A,
+        /// Γ ⊢ base : P zero (vnil A)                    (3) and base handles vnil,
+        /// Γ, n : Nat, xs : Vec A n, a : A ⊢ step :      (4) and step handles vcons,
+        ///     P n xs -> P (suc n) (vcons A n a xs)
+        /// Γ ⊢ n : Nat                                   (5) and n is a natural number,
+        /// Γ ⊢ xs : Vec A n                              (6) and xs has type Vec A n,
+        /// ----------------------------------------          ------------------------------------
+        /// Γ ⊢ vec_elim A P base step n xs : P n xs          then vec_elim A P base step n xs has
+        ///                                                   type P n xs.
+        /// ```
+        ///
+        /// Pseudocode:
+        ///
+        /// ```rocq
+        /// vec_elim : forall (A : Type),
+        ///            forall (P : forall (n : Nat), Vec A n -> Type),
+        ///            P zero (vnil A) ->
+        ///            (forall (n : Nat) (xs : Vec A n) (a : A),
+        ///              P n xs -> P (suc n) (vcons A n a xs)) ->
+        ///            forall (n : Nat) (xs : Vec A n), P n xs.
         /// ```
         @Override
         public @Closed(GLOBAL) Term type() {
@@ -209,7 +342,9 @@ public final class Builtins {
             return 6;
         }
 
-        /// ```coq
+        /// Computation rule:
+        ///
+        /// ```rocq
         /// vec_elim A P base step n xs :=
         ///   match n, xs with
         ///   | zero, vnil _ => base
@@ -251,7 +386,8 @@ public final class Builtins {
             Term tail = vectorArgs.get(3);
             SourceLoc loc = head.loc();
             Term recursive = Term.app(Builtins.VEC_ELIM,
-                                      ImmutableSeq.of(a, motive, base, step, predecessor, tail), loc);
+                                      ImmutableSeq.of(a, motive, base, step, predecessor, tail),
+                                      loc);
             return Term.app(step, ImmutableSeq.of(predecessor, tail, element, recursive), loc);
         }
 
@@ -284,11 +420,26 @@ public final class Builtins {
     private enum EqElim implements Context.Builtin {
         J;
 
-        /// ```coq
-        /// J : ∀(A : Type), ∀(x : A),
-        ///     ∀(P : ∀(y : A), Eq A x y -> Type),
-        ///     P x (refl A x),
-        ///     ∀(y : A), ∀(q : Eq A x y), P y q
+        /// Elimination rule:
+        ///
+        /// ```text
+        /// Γ ⊢ A : Type                             (1) If A is a well-formed type,
+        /// Γ ⊢ x : A                                (2) and x has type A,
+        /// Γ, y : A, q : Eq A x y ⊢ P y q : Type    (3) and P is a motive over equality,
+        /// Γ ⊢ p : P x (refl A x)                   (4) and p handles reflexivity,
+        /// Γ ⊢ y : A                                (5) and y has type A,
+        /// Γ ⊢ q : Eq A x y                         (6) and q is a proof of Eq A x y,
+        /// -------------------------------------    ------------------------------------
+        /// Γ ⊢ J A x P p y q : P y q                then J A x P p y q has type P y q.
+        /// ```
+        ///
+        /// Pseudocode:
+        ///
+        /// ```rocq
+        /// J : forall (A : Type) (x : A),
+        ///     forall (P : forall (y : A), Eq A x y -> Type),
+        ///     P x (refl A x) ->
+        ///     forall (y : A) (q : Eq A x y), P y q.
         /// ```
         @Override
         public @Closed(GLOBAL) Term type() {
@@ -300,7 +451,9 @@ public final class Builtins {
             return 6;
         }
 
-        /// ```coq
+        /// Computation rule:
+        ///
+        /// ```rocq
         /// J A x P p y q :=
         ///   match q with
         ///   | refl _ _ => p
