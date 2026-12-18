@@ -121,7 +121,7 @@ public final class Reduce {
             }
             case Term.Binder<?> binder -> {
                 Term newType = nf(cx, binder.type());
-                Term.LocalId var = Term.localId(binder.varName());
+                Term.Id var = Term.id(binder.varName());
                 Context cxBody = cx.fork().register(var, newType);
                 Term newBody = close(nf(cxBody, open(binder, var)), var);
                 yield binder.recreate(newType, newBody);
@@ -155,13 +155,13 @@ public final class Reduce {
                 Term.app(etaContract(func), args.map(Reduce::etaContract), loc);
             case Term.Binder<?> binder -> {
                 Term newType = etaContract(binder.type());
-                Term.LocalId var = Term.localId(binder.varName());
+                Term.Id var = Term.id(binder.varName());
                 Term newBody = etaContract(open(binder, var));
                 if (binder instanceof Term.Lam
                     && newBody instanceof Term.App(Term func,
                                                    ImmutableSeq<Term> args,
                                                    SourceLoc loc)
-                    && args.getLast() instanceof Term.Local(Term.LocalId last, _)
+                    && args.getLast() instanceof Term.Local(Term.Id last, _)
                     && last == var)
                 {
                     Term rest = args.size() == 1
@@ -194,7 +194,7 @@ public final class Reduce {
     /// Opens the body of `binder` by replacing references to its bound variable with `id`.
     ///
     /// `id` must be fresh for `binder`. The returned term is locally closed.
-    public static @Closed Term open(Term.@Closed Binder<?> binder, Term.LocalId id) {
+    public static @Closed Term open(Term.@Closed Binder<?> binder, Term.Id id) {
         SubstPred pred = (var, depth) -> var instanceof Term.Bound(int dbi, _) && dbi == depth;
         SubstTransform trans = (var, _) -> Term.local(id, var.loc());
         return subst(binder.body(), pred, trans);
@@ -206,8 +206,8 @@ public final class Reduce {
     /// The returned term is a binder body and is not locally closed, its outermost bound variable
     /// refers to the expected enclosing binder. The common use pattern is to immediately rebuild
     /// the body into a binder: `close` followed by `recreate` is the dual of {@link #open}.
-    public static Term close(@Closed Term term, Term.LocalId id) {
-        SubstPred pred = (var, _) -> var instanceof Term.Local(Term.LocalId id1, _) && id1 == id;
+    public static Term close(@Closed Term term, Term.Id id) {
+        SubstPred pred = (var, _) -> var instanceof Term.Local(Term.Id id1, _) && id1 == id;
         SubstTransform trans = (var, depth) -> Term.bound(depth, var.loc());
         return subst(term, pred, trans);
     }
@@ -242,9 +242,9 @@ public final class Reduce {
         };
     }
 
-    private static boolean occurs(Term term, Term.LocalId id) {
+    private static boolean occurs(Term term, Term.Id id) {
         return switch (term) {
-            case Term.Local(Term.LocalId id1, _) -> id1 == id;
+            case Term.Local(Term.Id id1, _) -> id1 == id;
             case Term.Const _, Term.Bound _, Term.Univ _ -> false;
             case Term.App(Term func, ImmutableSeq<Term> args, _) ->
                 occurs(func, id) || args.anyMatch(arg -> occurs(arg, id));

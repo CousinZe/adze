@@ -16,10 +16,14 @@ public final class Checker {
     /// The current {@link DefEq} `enum` is not very funny yet, but we'll add a third member in the
     /// next part.
     public enum DefEq {
-        YES, NO;
+        YES, NO, STUCK;
 
         public static DefEq from(boolean b) {
-            return b ? YES : NO;
+            return from(b, NO);
+        }
+
+        public static DefEq from(boolean b, DefEq whenFalse) {
+            return b ? YES : whenFalse;
         }
     }
 
@@ -35,7 +39,7 @@ public final class Checker {
     public static void declare(Context cx, String name, @Closed(GLOBAL) Term type)
         throws TypeError
     {
-        check(cx, type, Term.UNIV);
+        check(cx, MContextR.RejectMeta, type, Term.UNIV);
         cx.register(name, type);
     }
 
@@ -52,8 +56,8 @@ public final class Checker {
                               @Closed(GLOBAL) Term type, @Closed(GLOBAL) Term value)
         throws TypeError
     {
-        check(cx, type, Term.UNIV);
-        check(cx, value, type);
+        check(cx, MContextR.RejectMeta, type, Term.UNIV);
+        check(cx, MContextR.RejectMeta, value, type);
         cx.register(name, type, value);
     }
 
@@ -63,7 +67,9 @@ public final class Checker {
     /// @throws IllegalArgumentException if `term` violates contract, e.g., it is not locally
     ///         closed, or contains invalid constant or local variable references.
     /// @see check
-    public static @Closed Term infer(Context cx, @Closed Term term) throws TypeError {
+    public static @Closed Term infer(Context cx, MContextR mcx, @Closed Term term)
+        throws TypeError
+    {
         return switch (term) {
             // ---------------    -------------------------------
             // Γ ⊢ Type ⇒ Type    The type of Type is still Type.
@@ -79,19 +85,20 @@ public final class Checker {
                 }
                 yield cx.expectConst(name).type();
             }
-            case Term.Local(Term.LocalId id, _) -> cx.expectLocal(id).type();
+            case Term.Local(Term.Id id, _) -> cx.expectLocal(id).type();
+            case Term.Meta(Term.Id id, _) -> mcx.expect(id).type();
 
             // Γ ⊢ f ⇒ ∀(x : A). B      (1) If f is inferred to have type ∀(x : A). B,
             // Γ ⊢ a ⇐ A                (2) and a can be checked against A,
             // ---------------------        --------------------------------------------
             // Γ ⊢ f a ⇒ B[x := a]          then f a is inferred to have type B[x := a].
             case Term.App(Term func, ImmutableSeq<Term> args, _) -> {
-                Term funcType = Reduce.whnf(cx, infer(cx, func)); // (1)
+                Term funcType = Reduce.whnf(cx, mcx, infer(cx, mcx, func)); // (1)
                 int index = 0;
                 while (funcType instanceof Term.Pi pi && index < args.size()) {
                     Term arg = args.get(index);
-                    check(cx, arg, pi.type()); // (2)
-                    funcType = Reduce.whnf(cx, Reduce.inst(pi, arg));
+                    check(cx, mcx, arg, pi.type()); // (2)
+                    funcType = Reduce.whnf(cx, mcx, Reduce.inst(pi, arg));
                     index++;
                 }
 
@@ -110,10 +117,10 @@ public final class Checker {
             // Γ ⊢ λ(x : A). b ⇒ ∀(x : A). B        then the lambda abstraction λ(x : A). b
             //                                      is inferred to have type ∀(x : A). B.
             case Term.Lam lam -> {
-                check(cx, lam.type(), Term.UNIV); // (1)
-                Term.LocalId name = Term.localId(lam.varName());
+                check(cx, mcx, lam.type(), Term.UNIV); // (1)
+                Term.Id name = Term.id(lam.varName());
                 cx = cx.fork().register(name, lam.type());
-                Term bodyType = Reduce.close(infer(cx, Reduce.open(lam, name)), name); // (2)
+                Term bodyType = Reduce.close(infer(cx, mcx, Reduce.open(lam, name)), name); // (2)
                 yield Term.pi(lam.varName(), lam.type(), bodyType, lam.loc());
             }
 
@@ -124,10 +131,10 @@ public final class Checker {
             // Γ ⊢ ∀(x : A). B ⇒ Type        then the dependent function type ∀(x : A). B
             //                               is inferred to be a well-formed type.
             case Term.Pi pi -> {
-                check(cx, pi.type(), Term.UNIV); // (1)
-                Term.LocalId name = Term.localId(pi.varName());
+                check(cx, mcx, pi.type(), Term.UNIV); // (1)
+                Term.Id name = Term.id(pi.varName());
                 cx = cx.fork().register(name, pi.type());
-                check(cx, Reduce.open(pi, name), Term.UNIV); // (2)
+                check(cx, mcx, Reduce.open(pi, name), Term.UNIV); // (2)
                 yield Term.UNIV;
             }
             case Term.Bound _ ->
@@ -141,16 +148,18 @@ public final class Checker {
     /// @throws IllegalArgumentException if `term` violates contract, e.g., it is not locally
     ///         closed, or contains invalid constant or local variable references.
     /// @see infer
-    public static void check(Context cx, @Closed Term term, @Closed Term type) throws TypeError {
+    public static void check(Context cx, MContextR mcx, @Closed Term term, @Closed Term type)
+        throws TypeError
+    {
         // Γ ⊢ t ⇒ A    If t is inferred to have type A,
         // ---------    --------------------------------
         // Γ ⊢ t ⇐ A    then t can be checked against A.
-        Term actualType = infer(cx, term);
-        if (defEq(cx, actualType, type) == DefEq.NO) {
+        Term actualType = infer(cx, mcx, term);
+        if (defEq(cx, mcx, actualType, type) != DefEq.YES) {
             TypeError err = TypeError.make(term.loc(), "Type mismatch: expected %s, got %s",
                                            type, actualType);
             try {
-                check(cx, type, Term.UNIV);
+                check(cx, mcx, type, Term.UNIV);
             } catch (TypeError e) {
                 err.addTrace(type.loc(), "In fact, the expected type is not a well-formed type. "
                                          + "This can be an implementation bug.");
@@ -162,9 +171,9 @@ public final class Checker {
 
     /// Check the definitional equality of two terms in a context using WHNF, with respect to
     /// η-expansion.
-    public static DefEq defEq(Context cx, @Closed Term term1, @Closed Term term2) {
-        term1 = Reduce.whnf(cx, term1);
-        term2 = Reduce.whnf(cx, term2);
+    public static DefEq defEq(Context cx, MContextR mcx, @Closed Term term1, @Closed Term term2) {
+        term1 = Reduce.whnf(cx, mcx, term1);
+        term2 = Reduce.whnf(cx, mcx, term2);
 
         return switch (Pair.of(term1, term2)) {
             case Pair(Term.Bound _, _), Pair(_, Term.Bound _) ->
@@ -175,12 +184,12 @@ public final class Checker {
             }
             case Pair(Term.App(Term func1, ImmutableSeq<Term> spine1, _),
                       Term.App(Term func2, ImmutableSeq<Term> spine2, _)) -> {
-                if (spine1.size() != spine2.size() || defEq(cx, func1, func2) == DefEq.NO) {
+                if (spine1.size() != spine2.size()) {
                     yield DefEq.NO;
                 }
 
                 for (int i = 0; i < spine1.size(); i++) {
-                    if (defEq(cx, spine1.get(i), spine2.get(i)) == DefEq.NO) {
+                    if (defEq(cx, mcx, spine1.get(i), spine2.get(i)) == DefEq.NO) {
                         yield DefEq.NO;
                     }
                 }
@@ -192,15 +201,13 @@ public final class Checker {
                     yield DefEq.NO;
                 }
 
-                if (defEq(cx, binder1.type(), binder2.type()) == DefEq.NO) {
+                if (defEq(cx, mcx, binder1.type(), binder2.type()) == DefEq.NO) {
                     yield DefEq.NO;
                 }
 
-                Term.LocalId var = Term.localId(binder1.varName());
+                Term.Id var = Term.id(binder1.varName());
                 Context cxBody = cx.fork().register(var, binder1.type());
-                yield defEq(cxBody,
-                            Reduce.open(binder1, var),
-                            Reduce.open(binder2, var));
+                yield defEq(cxBody, mcx, Reduce.open(binder1, var), Reduce.open(binder2, var));
             }
             case Pair(Term.Lam lam, Term other) -> {
                 // There are cases that one term is a lambda and the other is not, but they are
@@ -234,13 +241,13 @@ public final class Checker {
                 //   whnf(f v v) ≠ whnf(f v)
                 //
                 // And the equation does not hold.
-                Term.LocalId var = Term.localId(lam.varName());
+                Term.Id var = Term.id(lam.varName());
                 Context cxBody = cx.fork().register(var, lam.type());
-                yield defEq(cxBody,
+                yield defEq(cxBody, mcx,
                             Reduce.open(lam, var),
                             Term.app(other, Term.local(var, other.loc()), other.loc()));
             }
-            case Pair(Term other, Term.Lam lam) -> defEq(cx, lam, other);
+            case Pair(Term other, Term.Lam lam) -> defEq(cx, mcx, lam, other);
             default -> DefEq.NO;
         };
     }

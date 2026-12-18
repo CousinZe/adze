@@ -73,7 +73,7 @@ public final class Context {
     ///
     /// @throws IllegalArgumentException when the named variable is not registered.
     /// @see expectConst(String)
-    /// @see expectLocal(Term.LocalId)
+    /// @see expectLocal(Term.Id)
     public Entry expect(Term.NamedVar var) {
         return switch (var) {
             case Term.Const konst -> expectConst(konst.name());
@@ -95,7 +95,7 @@ public final class Context {
     /// Retrieves the entry for a local variable with `id`, asserting that it is registered.
     ///
     /// @throws IllegalArgumentException when the local variable with `id` is not registered.
-    public Entry expectLocal(Term.LocalId id) {
+    public Entry expectLocal(Term.Id id) {
         @Nullable Entry entry = locals.get(id);
         if (entry == null) {
             throw new IllegalArgumentException("Local variable not registered: " + id);
@@ -158,7 +158,7 @@ public final class Context {
     /// Registers a local variable `id` of type `type`, without a definition.
     ///
     /// @throws IllegalArgumentException if `id` is already registered.
-    Context register(Term.LocalId id, @Closed Term type) {
+    Context register(Term.Id id, @Closed Term type) {
         checkLocals(id);
         locals = locals.put(id, new Entry(type, null));
         return this;
@@ -167,7 +167,7 @@ public final class Context {
     /// Registers a local variable `id` of type `type` with value `value`.
     ///
     /// @throws IllegalArgumentException if `id` is already registered.
-    Context register(Term.LocalId id, @Closed Term type, @Closed Term value) {
+    Context register(Term.Id id, @Closed Term type, @Closed Term value) {
         checkLocals(id);
         locals = locals.put(id, new Entry(type, value));
         return this;
@@ -175,7 +175,7 @@ public final class Context {
 
     private Context(HashMap<String, Builtin> builtins,
                     HashMap<String, Entry> consts,
-                    IdentityMap<Term.LocalId, Entry> locals) {
+                    IdentityMap<Term.Id, Entry> locals) {
         this.builtins = builtins;
         this.consts = consts;
         this.locals = locals;
@@ -190,7 +190,7 @@ public final class Context {
         }
     }
 
-    private void checkLocals(Term.LocalId id) throws IllegalArgumentException {
+    private void checkLocals(Term.Id id) throws IllegalArgumentException {
         if (locals.containsKey(id)) {
             throw new IllegalArgumentException("Local variable already registered: " + id);
         }
@@ -198,5 +198,5 @@ public final class Context {
 
     private final HashMap<String, Builtin> builtins;
     private final HashMap<String, @Closed(GLOBAL) Entry> consts;
-    private IdentityMap<Term.LocalId, @Closed Entry> locals;
+    private IdentityMap<Term.Id, @Closed Entry> locals;
 }

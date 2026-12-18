@@ -79,7 +79,7 @@ public final class Checker {
                 }
                 yield cx.expectConst(name).type();
             }
-            case Term.Local(Term.LocalId id, _) -> cx.expectLocal(id).type();
+            case Term.Local(Term.Id id, _) -> cx.expectLocal(id).type();
 
             // Γ ⊢ f ⇒ ∀(x : A). B      (1) If f is inferred to have type ∀(x : A). B,
             // Γ ⊢ a ⇐ A                (2) and a can be checked against A,
@@ -111,7 +111,7 @@ public final class Checker {
             //                                      is inferred to have type ∀(x : A). B.
             case Term.Lam lam -> {
                 check(cx, lam.type(), Term.UNIV); // (1)
-                Term.LocalId name = Term.localId(lam.varName());
+                Term.Id name = Term.id(lam.varName());
                 cx = cx.fork().register(name, lam.type());
                 Term bodyType = Reduce.close(infer(cx, Reduce.open(lam, name)), name); // (2)
                 yield Term.pi(lam.varName(), lam.type(), bodyType, lam.loc());
@@ -125,7 +125,7 @@ public final class Checker {
             //                               is inferred to be a well-formed type.
             case Term.Pi pi -> {
                 check(cx, pi.type(), Term.UNIV); // (1)
-                Term.LocalId name = Term.localId(pi.varName());
+                Term.Id name = Term.id(pi.varName());
                 cx = cx.fork().register(name, pi.type());
                 check(cx, Reduce.open(pi, name), Term.UNIV); // (2)
                 yield Term.UNIV;
@@ -196,11 +196,9 @@ public final class Checker {
                     yield DefEq.NO;
                 }
 
-                Term.LocalId var = Term.localId(binder1.varName());
+                Term.Id var = Term.id(binder1.varName());
                 Context cxBody = cx.fork().register(var, binder1.type());
-                yield defEq(cxBody,
-                            Reduce.open(binder1, var),
-                            Reduce.open(binder2, var));
+                yield defEq(cxBody, Reduce.open(binder1, var), Reduce.open(binder2, var));
             }
             case Pair(Term.Lam lam, Term other) -> {
                 // There are cases that one term is a lambda and the other is not, but they are
@@ -234,7 +232,7 @@ public final class Checker {
                 //   whnf(f v v) ≠ whnf(f v)
                 //
                 // And the equation does not hold.
-                Term.LocalId var = Term.localId(lam.varName());
+                Term.Id var = Term.id(lam.varName());
                 Context cxBody = cx.fork().register(var, lam.type());
                 yield defEq(cxBody,
                             Reduce.open(lam, var),

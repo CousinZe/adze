@@ -53,14 +53,14 @@ Adze ("Project-PL12") is a pedagogical dependently typed programming language (b
 
 ## Core Architectural Invariants
 
-- Static factories (`@PreferFactory`): Always construct annotated types via their static factories (e.g. `Term.app`, `Term.localId`, `Context.make`, `TypeError.make`) rather than `new`.
+- Static factories (`@PreferFactory`): Always construct annotated types via their static factories (e.g. `Term.app`, `Term.id`, `Context.make`, `TypeError.make`) rather than `new`.
 - Non-default `record` equality & `@ObjectIdentity`:
   + Core `Term` records override `equals` and `hashCode` to implement syntactic α-equivalence, deliberately ignoring binder variable names and `SourceLoc`.
-  + `@ObjectIdentity` types (such as `Term.LocalId`) use reference identity (`==` and `IdentityMap`).
+  + `@ObjectIdentity` types (such as `Term.Id`) use reference identity (`==` and `IdentityMap`).
 - Locally nameless & `@Closed` contract:
-  + Bound variables (`Term.Bound`) use de Bruijn indices (`0` = innermost binder); local free variables (`Term.Local`) use fresh `Term.LocalId` instances; global constants (`Term.Const`) use string names.
+  + Bound variables (`Term.Bound`) use de Bruijn indices (`0` = innermost binder); local free variables (`Term.Local`) use fresh `Term.Id` instances; global constants (`Term.Const`) use string names.
   + Parameters/returns annotated `@Closed` must contain no dangling `Bound` indices (`@Closed(GLOBAL)` additionally forbids `Local` variables).
-  + Under a `Binder` (`Lam` / `Pi`), mint a fresh `Term.localId`, `open` the body, extend a forked context, and `close` when rebuilding a binder.
+  + Under a `Binder` (`Lam` / `Pi`), mint a fresh `Term.Id`, `open` the body, extend a forked context, and `close` when rebuilding a binder.
 - Kernel vs. Elaborator boundary: Clients and elaborators must register globals exclusively via `Checker.declare` and `Checker.define`, so every global type and body passes kernel checking.
 - Immutable AST collections: Use `kala.collection.immutable.ImmutableSeq` for spine and AST child sequences.
 

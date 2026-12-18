@@ -15,7 +15,7 @@ import java.util.Objects;
 
 
 /// Core terms in locally nameless representation.
-@PreferFactory({"konst", "local", "bound", "app", "lam", "pi", "univ"})
+@PreferFactory({"konst", "local", "bound", "meta", "app", "lam", "pi", "univ"})
 public sealed interface Term extends ILocated, ToString<List<String>> {
     /// A variable term refers to a global constant, a local variable, or a bound variable.
     sealed interface Var extends Term permits NamedVar, Bound {}
@@ -48,8 +48,8 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
 
     /// Unique {@link Local} variable identifier utilizing JVM object identity.
     @ObjectIdentity
-    @PreferFactory("Term.localId")
-    final class LocalId {
+    @PreferFactory("Term.id")
+    final class Id {
         public String name() {
             return name;
         }
@@ -59,7 +59,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
             return name;
         }
 
-        private LocalId(String name) {
+        private Id(String name) {
             this.name = name;
         }
 
@@ -95,7 +95,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
     }
 
-    record Local(LocalId id, SourceLoc loc) implements NamedVar {
+    record Local(Id id, SourceLoc loc) implements NamedVar {
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append(id);
@@ -108,7 +108,7 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof Local(LocalId id1, _) && id == id1;
+            return o instanceof Local(Id id1, _) && id == id1;
         }
 
         @Override
@@ -145,6 +145,28 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         @Override
         public int hashCode() {
             return Integer.hashCode(dbi);
+        }
+    }
+
+    record Meta(Id id, SourceLoc loc) implements Term {
+        @Override
+        public void toString(List<String> strings, StringBuilder sb) {
+            sb.append("?").append(id);
+        }
+
+        @Override
+        public String toString() {
+            return "?" + id;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Meta(Id id1, _) && id == id1;
+        }
+
+        @Override
+        public int hashCode() {
+            return id.hashCode();
         }
     }
 
@@ -284,20 +306,24 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
     }
 
-    static LocalId localId(String name) {
-        return new LocalId(name);
+    static Id id(String name) {
+        return new Id(name);
     }
 
     static Const konst(String name, SourceLoc loc) {
         return new Const(name, loc);
     }
 
-    static Local local(LocalId id, SourceLoc loc) {
+    static Local local(Id id, SourceLoc loc) {
         return new Local(id, loc);
     }
 
     static Bound bound(int dbi, SourceLoc loc) {
         return new Bound(dbi, loc);
+    }
+
+    static Meta meta(Id id, SourceLoc loc) {
+        return new Meta(id, loc);
     }
 
     static Term app(Term func, ImmutableSeq<Term> spine, SourceLoc loc) {
@@ -325,18 +351,23 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     Univ UNIV = univ(SourceLoc.NIL);
 
     @TestOnly
-    static Local local(LocalId id) {
+    static Local local(Id id) {
         return local(id, SourceLoc.NIL);
     }
 
     @TestOnly
     static Local local(String name) {
-        return local(localId(name), SourceLoc.NIL);
+        return local(id(name), SourceLoc.NIL);
     }
 
     @TestOnly
     static Const konst(String name) {
         return konst(name, SourceLoc.NIL);
+    }
+
+    @TestOnly
+    static Meta meta(Id id) {
+        return meta(id, SourceLoc.NIL);
     }
 
     @TestOnly
