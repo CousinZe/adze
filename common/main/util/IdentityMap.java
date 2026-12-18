@@ -11,7 +11,8 @@ import java.util.Objects;
 /// Immutable persistent hash array mapped prefix tree indexed by object identity.
 ///
 /// All update and remove methods return a new instance, supporting constant time snapshot
-/// derivation through structural sharing.
+/// derivation through structural sharing. Kala's `ImmutableChampMap` has some bug so until Glavo
+/// fix it, this class is used instead.
 @NotNullByDefault
 @PreferFactory("empty")
 public final class IdentityMap<K, V> {
