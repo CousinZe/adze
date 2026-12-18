@@ -88,12 +88,10 @@ public final class Checker {
             case Term.App(Term func, ImmutableSeq<Term> args, _) -> {
                 Term funcType = Reduce.whnf(cx, infer(cx, func)); // (1)
                 int index = 0;
-                while (funcType instanceof Term.Pi(_, Term type, Term body, _)
-                       && index < args.size())
-                {
+                while (funcType instanceof Term.Pi pi && index < args.size()) {
                     Term arg = args.get(index);
-                    check(cx, arg, type); // (2)
-                    funcType = Reduce.whnf(cx, Reduce.inst(body, arg));
+                    check(cx, arg, pi.type()); // (2)
+                    funcType = Reduce.whnf(cx, Reduce.inst(pi, arg));
                     index++;
                 }
 
@@ -111,12 +109,12 @@ public final class Checker {
             // -----------------------------        -------------------------------------------
             // Γ ⊢ λ(x : A). b ⇒ ∀(x : A). B        then the lambda abstraction λ(x : A). b
             //                                      is inferred to have type ∀(x : A). B.
-            case Term.Lam(String varName, Term type, Term body, _) -> {
-                check(cx, type, Term.UNIV); // (1)
-                Term.LocalId name = Term.localId(varName);
-                cx = cx.fork().register(name, type);
-                Term bodyType = Reduce.close(infer(cx, Reduce.open(body, name)), name); // (2)
-                yield Term.pi(varName, type, bodyType, term.loc());
+            case Term.Lam lam -> {
+                check(cx, lam.type(), Term.UNIV); // (1)
+                Term.LocalId name = Term.localId(lam.varName());
+                cx = cx.fork().register(name, lam.type());
+                Term bodyType = Reduce.close(infer(cx, Reduce.open(lam, name)), name); // (2)
+                yield Term.pi(lam.varName(), lam.type(), bodyType, lam.loc());
             }
 
             // Γ        ⊢ A ⇐ Type       (1) If A is checked to be a well-formed type,
@@ -125,11 +123,11 @@ public final class Checker {
             // ----------------------        --------------------------------------------
             // Γ ⊢ ∀(x : A). B ⇒ Type        then the dependent function type ∀(x : A). B
             //                               is inferred to be a well-formed type.
-            case Term.Pi(String varName, Term type, Term body, _) -> {
-                check(cx, type, Term.UNIV); // (1)
-                Term.LocalId name = Term.localId(varName);
-                cx = cx.fork().register(name, type);
-                check(cx, Reduce.open(body, name), Term.UNIV); // (2)
+            case Term.Pi pi -> {
+                check(cx, pi.type(), Term.UNIV); // (1)
+                Term.LocalId name = Term.localId(pi.varName());
+                cx = cx.fork().register(name, pi.type());
+                check(cx, Reduce.open(pi, name), Term.UNIV); // (2)
                 yield Term.UNIV;
             }
             case Term.Bound _ ->
@@ -201,10 +199,10 @@ public final class Checker {
                 Term.LocalId var = Term.localId(binder1.varName());
                 Context cxBody = cx.fork().register(var, binder1.type());
                 yield defEq(cxBody,
-                            Reduce.open(binder1.body(), var),
-                            Reduce.open(binder2.body(), var));
+                            Reduce.open(binder1, var),
+                            Reduce.open(binder2, var));
             }
-            case Pair(Term.Lam(String varName, Term type, Term body, _), Term other) -> {
+            case Pair(Term.Lam lam, Term other) -> {
                 // There are cases that one term is a lambda and the other is not, but they are
                 // still definitionally equal. For example:
                 //
@@ -236,10 +234,10 @@ public final class Checker {
                 //   whnf(f v v) ≠ whnf(f v)
                 //
                 // And the equation does not hold.
-                Term.LocalId var = Term.localId(varName);
-                Context cxBody = cx.fork().register(var, type);
+                Term.LocalId var = Term.localId(lam.varName());
+                Context cxBody = cx.fork().register(var, lam.type());
                 yield defEq(cxBody,
-                            Reduce.open(body, var),
+                            Reduce.open(lam, var),
                             Term.app(other, Term.local(var, other.loc()), other.loc()));
             }
             case Pair(Term other, Term.Lam lam) -> defEq(cx, lam, other);

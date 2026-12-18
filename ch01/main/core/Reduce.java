@@ -43,7 +43,7 @@ public final class Reduce {
                 int index = 0;
                 while (index < args.size()) {
                     if (head instanceof Term.Lam lam) {
-                        head = whnf(cx, instBinder(lam, args.get(index)));
+                        head = whnf(cx, inst(lam, args.get(index)));
                         index++;
                     }
                     else if (head instanceof Term.Const konst
@@ -95,7 +95,7 @@ public final class Reduce {
                 int index = 0;
                 while (index < newArgs.size()) {
                     if (iter instanceof Term.Lam lam) {
-                        iter = nf(cx, instBinder(lam, newArgs.get(index)));
+                        iter = nf(cx, inst(lam, newArgs.get(index)));
                         index++;
                     }
                     else if (iter instanceof Term.Const konst
@@ -123,8 +123,8 @@ public final class Reduce {
                 Term newType = nf(cx, binder.type());
                 Term.LocalId var = Term.localId(binder.varName());
                 Context cxBody = cx.fork().register(var, newType);
-                Term newBody = close(nf(cxBody, open(binder.body(), var)), var);
-                yield binder.recreate(binder.varName(), newType, newBody, binder.loc());
+                Term newBody = close(nf(cxBody, open(binder, var)), var);
+                yield binder.recreate(newType, newBody);
             }
         };
     }
@@ -156,7 +156,7 @@ public final class Reduce {
             case Term.Binder<?> binder -> {
                 Term newType = etaContract(binder.type());
                 Term.LocalId var = Term.localId(binder.varName());
-                Term newBody = etaContract(open(binder.body(), var));
+                Term newBody = etaContract(open(binder, var));
                 if (binder instanceof Term.Lam
                     && newBody instanceof Term.App(Term func,
                                                    ImmutableSeq<Term> args,
@@ -171,7 +171,7 @@ public final class Reduce {
                         yield rest;
                     }
                 }
-                yield binder.recreate(binder.varName(), newType, close(newBody, var), binder.loc());
+                yield binder.recreate(newType, close(newBody, var));
             }
         };
     }
@@ -186,33 +186,40 @@ public final class Reduce {
         Term apply(Term.Var var, int depth);
     }
 
-    public static @Closed Term subst(@Closed Term term, SubstPred pred, SubstTransform trans) {
+    /// Applies `trans` to every variable matched by `pred`, tracking binder depth.
+    public static Term subst(Term term, SubstPred pred, SubstTransform trans) {
         return subst(term, pred, trans, 0);
     }
 
-    public static @Closed Term open(@Closed Term term, Term.LocalId id) {
+    /// Opens the body of `binder` by replacing references to its bound variable with `id`.
+    ///
+    /// `id` must be fresh for `binder`. The returned term is locally closed.
+    public static @Closed Term open(Term.@Closed Binder<?> binder, Term.LocalId id) {
         SubstPred pred = (var, depth) -> var instanceof Term.Bound(int dbi, _) && dbi == depth;
         SubstTransform trans = (var, _) -> Term.local(id, var.loc());
-        return subst(term, pred, trans);
+        return subst(binder.body(), pred, trans);
     }
 
-    public static @Closed Term close(@Closed Term term, Term.LocalId id) {
+    /// Closes `term` over `id`, replacing occurrences of `id` with the bound variable
+    /// corresponding to its binder.
+    ///
+    /// The returned term is a binder body and is not locally closed, its outermost bound variable
+    /// refers to the expected enclosing binder. The common use pattern is to immediately rebuild
+    /// the body into a binder: `close` followed by `recreate` is the dual of {@link #open}.
+    public static Term close(@Closed Term term, Term.LocalId id) {
         SubstPred pred = (var, _) -> var instanceof Term.Local(Term.LocalId id1, _) && id1 == id;
         SubstTransform trans = (var, depth) -> Term.bound(depth, var.loc());
         return subst(term, pred, trans);
     }
 
-    public static @Closed Term inst(Term body, @Closed Term image) {
+    /// Instantiates the outermost bound variable of `binder` with the locally closed `image`.
+    public static @Closed Term inst(Term.@Closed Binder<?> binder, @Closed Term image) {
         SubstPred pred = (var, depth) -> var instanceof Term.Bound(int dbi, _) && dbi == depth;
         SubstTransform trans = (_, _) -> image;
-        return subst(body, pred, trans);
+        return subst(binder.body(), pred, trans);
     }
 
-    public static @Closed Term instBinder(Term.Binder<?> binder, @Closed Term image) {
-        return inst(binder.body(), image);
-    }
-
-    private static @Closed Term subst(Term term, SubstPred pred, SubstTransform trans, int depth) {
+    private static Term subst(Term term, SubstPred pred, SubstTransform trans, int depth) {
         return switch (term) {
             case Term.Var var -> {
                 if (pred.test(var, depth)) {
