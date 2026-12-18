@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 
 
+/// The built-in types, constructors and eliminators, installed into a {@link Context}.
 public final class Builtins {
     /// Installs the built-in types, constructors and eliminators into `cx`.
     public static void install(Context cx) {
@@ -23,6 +24,17 @@ public final class Builtins {
             .register("refl", REFL_TYPE)
             .register("J", EqElim.J);
     }
+
+    public static final Term.Const NAT = konst("Nat");
+    public static final Term.Const ZERO = konst("zero");
+    public static final Term.Const SUC = konst("suc");
+    public static final Term.Const VEC = konst("Vec");
+    public static final Term.Const VNIL = konst("vnil");
+    public static final Term.Const VCONS = konst("vcons");
+    public static final Term.Const EQ = konst("Eq");
+    public static final Term.Const REFL = konst("refl");
+    public static final Term.Const NAT_ELIM = konst("nat_elim");
+    public static final Term.Const VEC_ELIM = konst("vec_elim");
 
     private Builtins() {
         throw new AssertionError("No " + Builtins.class.getCanonicalName() + " instances");
@@ -46,17 +58,6 @@ public final class Builtins {
 
     private static final SourceLoc LOC = SourceLoc.of("<builtins>", 0, 1, 1);
     private static final Term.Univ UNIV = Term.univ(LOC);
-
-    private static final Term.Const NAT = konst("Nat");
-    private static final Term.Const ZERO = konst("zero");
-    private static final Term.Const SUC = konst("suc");
-    private static final Term.Const VEC = konst("Vec");
-    private static final Term.Const VNIL = konst("vnil");
-    private static final Term.Const VCONS = konst("vcons");
-    private static final Term.Const EQ = konst("Eq");
-    private static final Term.Const REFL = konst("refl");
-    private static final Term.Const NAT_ELIM = konst("nat_elim");
-    private static final Term.Const VEC_ELIM = konst("vec_elim");
 
     /// Type of natural number `Nat`.
     ///

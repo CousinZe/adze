@@ -25,8 +25,19 @@ public final class Context {
     /// given by a definition.
     ///
     /// Builtins let primitives such as natural number arithmetic reduce without an inductive type
-    /// and its eliminator. The kernel uses the output of {@link #reduce} without type checking it,
-    /// so a builtin is only as sound as its implementation.
+    /// and its eliminator.
+    ///
+    /// Builtins form part of the kernel's trusted computing base (TCB): the kernel trusts both
+    /// {@link #type()} and the reduct returned by {@link #reduce} without type checking either.
+    /// Consequentially a builtin is only as sound as its implementation, and this interface must
+    /// only be implemented inside this package.
+    ///
+    /// An implementation must ensure that:
+    /// - {@link #type()} is a well-formed, globally closed type;
+    /// - {@link #reduce} receives a well-typed, fully applied application of this builtin (see its
+    ///   contract);
+    /// - whenever {@link #reduce} returns a term, that term is well-typed in the same context and
+    ///   definitionally equal to the original application.
     @PreferFactory("Context.register")
     public interface Builtin {
         /// The type of the builtin, which must be a well-formed, globally closed type.
@@ -39,9 +50,10 @@ public final class Context {
 
         /// Reduces an application of this builtin.
         ///
-        /// Arguments are passed as they appear in the application, unreduced; an implementation
-        /// that matches on their shape should reduce them with {@link Reduce#whnf(Context, Term)}
-        /// first.
+        /// The application `head args...` is expected to be well-typed in `cx`, and `args` has
+        /// exactly {@link #arity()} elements. Arguments are passed as they appear in the
+        /// application, unreduced; an implementation that matches on their shape should reduce
+        /// them with {@link Reduce#whnf(Context, Term)} first.
         ///
         /// The reduct is used as is, without type checking.
         ///

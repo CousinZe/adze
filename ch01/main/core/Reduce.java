@@ -18,6 +18,9 @@ public final class Reduce {
     /// By stopping at weak head normal form instead of reducing to normal form,
     /// {@link Checker#defEq} can detect mismatching heads as soon as possible, without computing
     /// both terms in full.
+    ///
+    /// @throws IllegalArgumentException if `term` contains a `Bound` variable or mentions a
+    ///         constant or local variable that is not registered in `cx`.
     public static @Closed Term whnf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Binder<?> _, Term.Univ _ -> term;
