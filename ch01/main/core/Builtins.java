@@ -9,15 +9,10 @@ import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 
 
 public final class Builtins {
-    /// ```coq
-    /// Nat : Type.
-    /// zero : Nat.
-    /// succ : Nat -> Nat.
-    /// ```
     public static void install(Context cx) {
         cx.register("Nat", NAT_TYPE)
             .register("zero", ZERO_TYPE)
-            .register("succ", SUCC_TYPE)
+            .register("suc", SUC_TYPE)
             .register("nat_elim", NatElim.NAT_ELIM)
             .register("Vec", VEC_TYPE)
             .register("vnil", NIL_TYPE)
@@ -53,7 +48,7 @@ public final class Builtins {
 
     private static final Term.Const NAT = konst("Nat");
     private static final Term.Const ZERO = konst("zero");
-    private static final Term.Const SUCC = konst("succ");
+    private static final Term.Const SUC = konst("suc");
     private static final Term.Const VEC = konst("Vec");
     private static final Term.Const VNIL = konst("vnil");
     private static final Term.Const VCONS = konst("vcons");
@@ -73,9 +68,9 @@ public final class Builtins {
     private static final @Closed(GLOBAL) Term ZERO_TYPE;
 
     /// ```coq
-    /// succ : Nat -> Nat.
+    /// suc : Nat -> Nat.
     /// ```
-    private static final @Closed(GLOBAL) Term SUCC_TYPE;
+    private static final @Closed(GLOBAL) Term SUC_TYPE;
 
     /// ```coq
     /// Vec : Type -> Nat -> Type.
@@ -89,7 +84,7 @@ public final class Builtins {
 
     /// ```coq
     /// vcons : forall (A : Type) (n : Nat),
-    ///         A -> Vec A n -> Vec A (succ n).
+    ///         A -> Vec A n -> Vec A (suc n).
     /// ```
     private static final @Closed(GLOBAL) Term CONS_TYPE;
 
@@ -108,18 +103,18 @@ public final class Builtins {
 
         ZERO_TYPE = konst("Nat");
 
-        SUCC_TYPE = pi("n", NAT, NAT);
+        SUC_TYPE = pi("n", NAT, NAT);
 
         VEC_TYPE = pi("A", UNIV, pi("n", NAT, UNIV));
 
         NIL_TYPE = pi("A", UNIV, app(VEC, bound(0), ZERO));
 
         Term vecAn = app(VEC, bound(2), bound(1));
-        Term vecASuccN = app(VEC, bound(3), app(SUCC, bound(2)));
+        Term vecASucN = app(VEC, bound(3), app(SUC, bound(2)));
         CONS_TYPE = pi("A", UNIV,
                        pi("n", NAT,
                           pi("a", bound(1),
-                             pi("xs", vecAn, vecASuccN))));
+                             pi("xs", vecAn, vecASucN))));
 
         EQ_TYPE = pi("A", UNIV,
                      pi("x", bound(0),
@@ -135,7 +130,7 @@ public final class Builtins {
         /// ```coq
         /// nat_elim : ∀(m : Nat -> Type),
         ///            ∀(base : m zero),
-        ///            ∀(step : ∀(n : Nat), m n -> m (succ n)),
+        ///            ∀(step : ∀(n : Nat), m n -> m (suc n)),
         ///            ∀(n : Nat),
         ///            m n
         /// ```
@@ -152,7 +147,7 @@ public final class Builtins {
         /// ```coq
         /// nat_elim m base step n := match n with
         ///   | zero => base
-        ///   | succ n' => step n' (nat_elim m base step n')
+        ///   | suc n' => step n' (nat_elim m base step n')
         /// end.
         /// ```
         @Override
@@ -165,7 +160,7 @@ public final class Builtins {
             return switch (Reduce.whnf(cx, n)) {
                 case Term.Const(String name, _) when name.equals("zero") -> base;
                 case Term.App(Term.Const(String name, _), ImmutableSeq<Term> spine, _)
-                    when name.equals("succ") && spine.size() == 1 -> {
+                    when name.equals("suc") && spine.size() == 1 -> {
                     Term pred = spine.get(0);
                     SourceLoc loc = head.loc();
                     Term rec = Term.app(Builtins.NAT_ELIM,
@@ -182,8 +177,8 @@ public final class Builtins {
             Term motive = pi("_", NAT, UNIV);
             Term base = app(bound(0), ZERO);
             Term mN = app(bound(2), bound(0));
-            Term mSuccN = app(bound(3), app(SUCC, bound(1)));
-            Term step = pi("n", NAT, pi("_", mN, mSuccN));
+            Term mSucN = app(bound(3), app(SUC, bound(1)));
+            Term step = pi("n", NAT, pi("_", mN, mSucN));
             Term result = app(bound(3), bound(0));
 
             TYPE = pi("m", motive,
@@ -201,7 +196,7 @@ public final class Builtins {
         ///            ∀(P : ∀(n : Nat), Vec A n -> Type),
         ///            P zero (vnil A),
         ///            ∀(n : Nat), ∀(xs : Vec A n), ∀(a : A),
-        ///            P n xs -> P (succ n) (vcons A n a xs),
+        ///            P n xs -> P (suc n) (vcons A n a xs),
         ///            ∀(n : Nat), ∀(xs : Vec A n), P n xs
         /// ```
         @Override
@@ -218,7 +213,7 @@ public final class Builtins {
         /// vec_elim A P base step n xs :=
         ///   match n, xs with
         ///   | zero, vnil _ => base
-        ///   | succ n', vcons _ _ a xs' =>
+        ///   | suc n', vcons _ _ a xs' =>
         ///       step n' xs' a (vec_elim A P base step n' xs')
         ///   end.
         /// ```
@@ -240,7 +235,7 @@ public final class Builtins {
             }
             if (!(length instanceof Term.App(Term.Const(String name, _),
                                              ImmutableSeq<Term> lengthArgs, _))
-                || !name.equals("succ") || lengthArgs.size() != 1)
+                || !name.equals("suc") || lengthArgs.size() != 1)
             {
                 return null;
             }
@@ -271,7 +266,7 @@ public final class Builtins {
                               pi("a", bound(4),
                                  pi("_", app(bound(4), bound(2), bound(1)),
                                     app(bound(5),
-                                        app(SUCC, bound(3)),
+                                        app(SUC, bound(3)),
                                         app(VCONS, bound(6), bound(3),
                                             bound(1), bound(2)))))));
             Term vectorType = app(VEC, bound(4), bound(0));

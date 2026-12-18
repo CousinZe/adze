@@ -11,6 +11,8 @@
       <w>mctx</w>
       <w>reduct</w>
       <w>typst</w>
+      <w>vcons</w>
+      <w>vnil</w>
       <w>whnf</w>
     </words>
   </dictionary>
