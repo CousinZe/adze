@@ -216,12 +216,12 @@ public class ReduceTest {
             Term term = app(local(f), redex);
 
             assertEquals(term, Reduce.whnf(cx, term));
-            assertEquals(app(local(f), UNIV), Reduce.nf(cx, term));
+            assertEquals(app(local(f), UNIV), NormalForm.nf(cx, term));
 
             Term appliedDef = app(konst("id"), UNIV, UNIV);
             assertEquals(UNIV, Reduce.whnf(cx, appliedDef));
-            assertEquals(UNIV, Reduce.nf(cx, appliedDef));
-            assertEquals(ID, Reduce.nf(cx, konst("id")));
+            assertEquals(UNIV, NormalForm.nf(cx, appliedDef));
+            assertEquals(ID, NormalForm.nf(cx, konst("id")));
         }
 
         @Test
@@ -302,8 +302,8 @@ public class ReduceTest {
             Term lambda = lam("x", redexType, app(ID, UNIV, bound(0)));
             Term piType = pi("x", redexType, app(ID, UNIV, bound(0)));
 
-            assertEquals(lam("x", UNIV, bound(0)), Reduce.nf(cx, lambda));
-            assertEquals(pi("x", UNIV, bound(0)), Reduce.nf(cx, piType));
+            assertEquals(lam("x", UNIV, bound(0)), NormalForm.nf(cx, lambda));
+            assertEquals(pi("x", UNIV, bound(0)), NormalForm.nf(cx, piType));
         }
 
         @Test
@@ -315,7 +315,7 @@ public class ReduceTest {
                             lam("x", UNIV,
                                 app(local(outerX), bound(1), bound(0))));
 
-            assertEquals(term, Reduce.nf(cx, term));
+            assertEquals(term, NormalForm.nf(cx, term));
         }
 
         @Test
@@ -330,8 +330,8 @@ public class ReduceTest {
                 .register(y, UNIV, konst("c1"));
 
             Term expected = lam("z", UNIV, bound(0));
-            assertEquals(expected, Reduce.nf(cx, konst("c1")));
-            assertEquals(expected, Reduce.nf(cx, local(x)));
+            assertEquals(expected, NormalForm.nf(cx, konst("c1")));
+            assertEquals(expected, NormalForm.nf(cx, local(x)));
         }
 
         @Test
@@ -350,13 +350,13 @@ public class ReduceTest {
                                 Builtins.ZERO,
                                 lam("_", Builtins.NAT, lam("ih", Builtins.NAT, bound(0))),
                                 local(n));
-            assertEquals(expected, Reduce.nf(cx, stuck));
+            assertEquals(expected, NormalForm.nf(cx, stuck));
 
             Term underApplied = app(Builtins.NAT_ELIM, motive, base);
             Term expectedUnderApplied = app(Builtins.NAT_ELIM,
                                             lam("_", Builtins.NAT, Builtins.NAT),
                                             Builtins.ZERO);
-            assertEquals(expectedUnderApplied, Reduce.nf(cx, underApplied));
+            assertEquals(expectedUnderApplied, NormalForm.nf(cx, underApplied));
         }
 
         @Test
@@ -364,12 +364,12 @@ public class ReduceTest {
         void computesRecursiveBuiltins() {
             Context cx = contextWithBuiltins();
 
-            assertEquals(nat(5), Reduce.nf(cx, add(nat(2), nat(3))));
+            assertEquals(nat(5), NormalForm.nf(cx, add(nat(2), nat(3))));
 
             Term v0 = app(Builtins.VNIL, Builtins.NAT);
             Term v1 = app(Builtins.VCONS, Builtins.NAT, Builtins.ZERO, Builtins.ZERO, v0);
             Term v2 = app(Builtins.VCONS, Builtins.NAT, nat(1), nat(1), v1);
-            assertEquals(nat(2), Reduce.nf(cx, vlen(Builtins.NAT, nat(2), v2)));
+            assertEquals(nat(2), NormalForm.nf(cx, vlen(Builtins.NAT, nat(2), v2)));
         }
 
         @Test
@@ -384,7 +384,7 @@ public class ReduceTest {
                                     app(Builtins.SUC, app(bound(1), bound(0))))));
 
             Term overApplied = app(Builtins.NAT_ELIM, motive, base, step, nat(1), nat(2));
-            assertEquals(nat(3), Reduce.nf(cx, overApplied));
+            assertEquals(nat(3), NormalForm.nf(cx, overApplied));
         }
 
         @Test
@@ -400,7 +400,7 @@ public class ReduceTest {
             Term jApp = app(konst("J"), Builtins.NAT, Builtins.ZERO, motive, base,
                             Builtins.ZERO, proof);
 
-            assertEquals(nat(2), Reduce.nf(cx, jApp));
+            assertEquals(nat(2), NormalForm.nf(cx, jApp));
         }
 
         @Test
@@ -408,9 +408,9 @@ public class ReduceTest {
         void rejectsInvalidTerms() {
             Context cx = context();
 
-            assertThrows(IllegalArgumentException.class, () -> Reduce.nf(cx, bound(0)));
-            assertThrows(IllegalArgumentException.class, () -> Reduce.nf(cx, konst("missing")));
-            assertThrows(IllegalArgumentException.class, () -> Reduce.nf(cx, local("missing")));
+            assertThrows(IllegalArgumentException.class, () -> NormalForm.nf(cx, bound(0)));
+            assertThrows(IllegalArgumentException.class, () -> NormalForm.nf(cx, konst("missing")));
+            assertThrows(IllegalArgumentException.class, () -> NormalForm.nf(cx, local("missing")));
         }
     }
 
@@ -424,14 +424,14 @@ public class ReduceTest {
             Term g = konst("g");
             Term a = konst("a");
 
-            assertEquals(f, Reduce.etaContract(lam("x", UNIV, app(f, bound(0)))));
+            assertEquals(f, NormalForm.etaContract(lam("x", UNIV, app(f, bound(0)))));
             assertEquals(app(f, a),
-                         Reduce.etaContract(lam("x", UNIV, app(f, a, bound(0)))));
+                         NormalForm.etaContract(lam("x", UNIV, app(f, a, bound(0)))));
             assertEquals(f,
-                         Reduce.etaContract(lam("x", UNIV,
-                                                lam("y", UNIV, app(f, bound(1), bound(0))))));
+                         NormalForm.etaContract(lam("x", UNIV,
+                                                    lam("y", UNIV, app(f, bound(1), bound(0))))));
             assertEquals(app(f, g),
-                         Reduce.etaContract(app(f, lam("x", UNIV, app(g, bound(0))))));
+                         NormalForm.etaContract(app(f, lam("x", UNIV, app(g, bound(0))))));
         }
 
         @Test
@@ -441,12 +441,12 @@ public class ReduceTest {
             Term etaF = lam("y", UNIV, app(f, bound(0)));
 
             assertEquals(lam("x", f, bound(0)),
-                         Reduce.etaContract(lam("x", etaF, bound(0))));
+                         NormalForm.etaContract(lam("x", etaF, bound(0))));
             assertEquals(pi("x", f, f),
-                         Reduce.etaContract(pi("x", etaF, etaF)));
+                         NormalForm.etaContract(pi("x", etaF, etaF)));
 
             Term piEtaLike = pi("x", UNIV, app(f, bound(0)));
-            assertEquals(piEtaLike, Reduce.etaContract(piEtaLike));
+            assertEquals(piEtaLike, NormalForm.etaContract(piEtaLike));
         }
 
         @Test
@@ -464,13 +464,13 @@ public class ReduceTest {
             Term wrongLast = lam("x", UNIV, app(f, bound(0), a));
             Term identity = lam("x", UNIV, bound(0));
 
-            assertEquals(selfApp, Reduce.etaContract(selfApp));
-            assertEquals(repeatedArg, Reduce.etaContract(repeatedArg));
-            assertEquals(nestedArg, Reduce.etaContract(nestedArg));
-            assertEquals(underLam, Reduce.etaContract(underLam));
-            assertEquals(inPiDomain, Reduce.etaContract(inPiDomain));
-            assertEquals(wrongLast, Reduce.etaContract(wrongLast));
-            assertEquals(identity, Reduce.etaContract(identity));
+            assertEquals(selfApp, NormalForm.etaContract(selfApp));
+            assertEquals(repeatedArg, NormalForm.etaContract(repeatedArg));
+            assertEquals(nestedArg, NormalForm.etaContract(nestedArg));
+            assertEquals(underLam, NormalForm.etaContract(underLam));
+            assertEquals(inPiDomain, NormalForm.etaContract(inPiDomain));
+            assertEquals(wrongLast, NormalForm.etaContract(wrongLast));
+            assertEquals(identity, NormalForm.etaContract(identity));
         }
 
         @Test
@@ -485,7 +485,7 @@ public class ReduceTest {
                               lam("x", UNIV,
                                   lam("y", UNIV, app(bound(2), bound(1), bound(0))))));
 
-            assertEquals(local(f), Reduce.nfEta(cx, app(konst("etaWrapper"), local(f))));
+            assertEquals(local(f), NormalForm.nfEta(cx, app(konst("etaWrapper"), local(f))));
         }
     }
 

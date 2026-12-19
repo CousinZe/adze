@@ -15,7 +15,7 @@
     </modules>
 
     <properties>
-        <!-- maven.compiler.release 有些地方不认，拆开写 -->
+        <!-- Some pedantic tools do not recognize maven.compiler.release so use legacy way -->
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

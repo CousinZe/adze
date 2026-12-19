@@ -246,7 +246,7 @@ public class CheckerTest {
             assertEquals(expected, Checker.defEq(cx, lhs, rhs));
             assertEquals(expected, Checker.defEq(cx, rhs, lhs));
             assertEquals(expected == Checker.DefEq.YES,
-                         Reduce.nfEta(cx, lhs).equals(Reduce.nfEta(cx, rhs)));
+                         NormalForm.nfEta(cx, lhs).equals(NormalForm.nfEta(cx, rhs)));
         }
     }
 
