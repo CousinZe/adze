@@ -39,13 +39,14 @@ public class CheckerTest {
     class MetaTest {
         @Test
         @DisplayName("Definitional equality with meta variables")
-        void testDefEq() {
+        void testDefEq() throws TypeError {
             Context cx = context();
             Id m = id("m");
             Id n = id("n");
+            Term metaType = pi("A", UNIV, UNIV);
             MetaContext mcx = new MetaContext()
-                .put(m, UNIV)
-                .put(n, UNIV);
+                .put(m, metaType)
+                .put(n, metaType);
 
             assertEquals(Checker.DefEq.YES, Checker.defEq(cx, mcx, meta(m), meta(m)));
             assertEquals(Checker.DefEq.STUCK, Checker.defEq(cx, mcx, meta(m), meta(n)));
@@ -58,6 +59,9 @@ public class CheckerTest {
             Term app1 = app(meta(m), UNIV);
             Term app2 = app(meta(n), UNIV);
             Term app3 = app(meta(m), K_TYPE);
+            assertEquals(UNIV, Checker.infer(cx, mcx, app1));
+            assertEquals(UNIV, Checker.infer(cx, mcx, app2));
+            assertEquals(UNIV, Checker.infer(cx, mcx, app3));
             assertEquals(Checker.DefEq.YES, Checker.defEq(cx, mcx, app1, app1));
             assertEquals(Checker.DefEq.STUCK, Checker.defEq(cx, mcx, app1, app2));
             assertEquals(Checker.DefEq.STUCK, Checker.defEq(cx, mcx, app1, app3));
