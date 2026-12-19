@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import static club.doki7.adze.ann.Closed.Scope.GLOBAL;
 
 
+/// Read-only view of meta variable context.
 public interface MContextR {
     record Entry(@Closed(GLOBAL) Term type, @Closed(GLOBAL) @Nullable Term term) {}
 
