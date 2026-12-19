@@ -1,0 +1,9 @@
+{
+    "recommendations": [
+        "myriad-dreamin.tinymist",
+        "oracle.oracle-java"
+    ],
+    "unwantedRecommendations": [
+        "vscjava.vscode-java-pack"
+    ]
+}

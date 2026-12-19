@@ -1,8 +1,16 @@
 ### Dependencies & Build Output ###
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
 /lib/
 /out/
 
 ### IntelliJ IDEA (user-specific / transient) ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
 .idea/misc.xml
 .idea/workspace.xml
 .idea/tasks.xml
@@ -13,8 +21,9 @@
 .idea/dataSources.local.xml
 .idea/sonarlint/
 *.iws
+*.iml
+*.ipr
 
 ### Other Editors & OS ###
-.vscode/
 .DS_Store
 __pycache__/

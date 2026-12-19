@@ -40,9 +40,10 @@
 
 ### Comments and Documentation
 
-- Language: English (British)
+- Language: British English
 - Syntax: JavaDoc, Markdown style (`///`), but Java entity links still use `{@link ...}` syntax.
 
 ### Git operations
 
-- Do not use `/` in branch names, as it can cause very annoying issues. If hierarchical naming is necessary, use `_` instead.
+- Do not use `/` in branch names, except for Gitblit ticket branches (`ticket/<id>`), as it can cause very annoying issues. If hierarchical naming is necessary otherwise, use `_` instead.
+- Never create a file or directory named `ticket` in the repository root, to avoid path/ref ambiguity with `ticket/<id>` branch names in Git commands.
