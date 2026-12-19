@@ -9,9 +9,9 @@ Adze ("Project-PL12") is a pedagogical dependently typed programming language (b
 
 ## Repository Layout & Scope Boundaries
 
-- `common/` (`club.doki7.adze.common`): Shared frontend and foundation — lexer/parser (`parse`), surface AST (`syntax`), exceptions/diagnostics (`exc`), invariant annotations (`ann`), and utilities (`util`).
-- `ch01/`, `ch02/`, … (`club.doki7.adze.chXX`): Self-contained stage snapshots corresponding to chapters of the pedagogical progression. Each `chXX` module depends ONLY on `common` (never cross-depending on another `chYY` module) and implements a complete stage of the kernel (`core`) and elaborator (`elab`).
-- `<mod>/src/main/resources/resc/<mod>/`: Formal grammar and ML algebraic datatype blueprints (e.g. `common/src/main/resources/resc/common/syntax.bnf`, `common/src/main/resources/resc/common/syntax.ml`, `ch01/src/main/resources/resc/ch01/ch01.ml`). When changing grammar productions or AST/`Term` shapes, keep these specification files synchronised, or explicitly flag the change to the user.
+- `common/` (`adze.common`): Shared frontend and foundation — lexer/parser (`parse`), surface AST (`syntax`), exceptions/diagnostics (`exc`), invariant annotations (`ann`), and utilities (`util`).
+- `ch01/`, `ch02/`, … (`adze.chXX`): Self-contained stage snapshots corresponding to chapters of the pedagogical progression. Each `chXX` module depends ONLY on `common` (never cross-depending on another `chYY` module) and implements a complete stage of the kernel (`core`) and elaborator (`elab`).
+- `<mod>/resc/<mod>/`: Formal grammar and ML algebraic datatype blueprints (e.g. `common/resc/common/syntax.bnf`, `common/resc/common/syntax.ml`, `ch01/resc/ch01/ch01.ml`). When changing grammar productions or AST/`Term` shapes, keep these specification files synchronised, or explicitly flag the change to the user.
 - `paper/` (`paper/dtlc.typ`, `paper/template.typ`): Companion Typst paper explaining the calculus and implementation. Consult it for design rationale if helpful, but do NOT modify `paper/` during code tasks unless explicitly requested.
 - `tools/`: Standalone local developer/LLM utilities (`forwarder`, `deepseek-search`). Out of scope — do NOT modify or index unless explicitly asked.
 
@@ -32,12 +32,12 @@ Adze ("Project-PL12") is a pedagogical dependently typed programming language (b
 
 ## Project Layout
 
-- Standard Maven multi-module layout (keeping short module directory names `common`, `ch01`, `ch02` with `artifactId` `adze-<mod>`):
-   + `common/src/main/java` and `common/src/test/java` — root package `club.doki7.adze`, `module-info.java` at `common/src/main/java/module-info.java`.
-   + `chXX/src/main/java` and `chXX/src/test/java` — root package `club.doki7.adze.chXX`, `module-info.java` at `chXX/src/main/java/module-info.java`.
-   + Main/test resources sit under `<mod>/src/main/resources/resc/<mod>/` and `<mod>/src/test/resources/resc/<mod>/`.
+- Flattened Maven multi-module layout (keeping short module directory names `common`, `ch01`, `ch02` with `artifactId` `adze-<mod>`):
+   + `common/src` and `common/test` — root package `adze`, `module-info.java` at `common/src/module-info.java`.
+   + `chXX/src` and `chXX/test` — root package `adze.chXX`, `module-info.java` at `chXX/src/module-info.java`.
+   + Main/test resources sit under `<mod>/resc/<mod>/` and `<mod>/test-resc/<mod>/` on disk, and are mapped to `resc/<mod>/` on the classpath/JAR via `<targetPath>resc</targetPath>` in root `pom.xml`.
 - When adding a new module (`chXX`) or changing module dependencies, keep in sync:
-   + `<mod>/src/main/java/module-info.java`
+   + `<mod>/src/module-info.java`
    + `<mod>/pom.xml`
    + Root `pom.xml` (`<modules>` and `<dependencyManagement>`)
 

@@ -25,6 +25,5 @@ target/
 *.ipr
 
 ### Other Editors & OS ###
-.vscode/
 .DS_Store
 __pycache__/

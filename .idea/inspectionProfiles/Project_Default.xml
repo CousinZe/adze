@@ -5,7 +5,7 @@
     <inspection_tool class="ClassCanBeRecord" enabled="true" level="WEAK WARNING" enabled_by_default="true">
       <option name="myIgnoredAnnotations">
         <list>
-          <option value="club.doki7.adze.ann.ObjectIdentity" />
+          <option value="adze.ann.ObjectIdentity" />
           <option value="io.micronaut.*" />
           <option value="jakarta.*" />
           <option value="javax.*" />

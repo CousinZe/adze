@@ -60,6 +60,20 @@
     </dependencyManagement>
 
     <build>
+        <sourceDirectory>src</sourceDirectory>
+        <testSourceDirectory>test</testSourceDirectory>
+        <resources>
+            <resource>
+                <directory>resc</directory>
+                <targetPath>resc</targetPath>
+            </resource>
+        </resources>
+        <testResources>
+            <testResource>
+                <directory>test-resc</directory>
+                <targetPath>resc</targetPath>
+            </testResource>
+        </testResources>
         <pluginManagement>
             <plugins>
                 <plugin>

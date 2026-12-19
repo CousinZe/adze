@@ -1,0 +1,14 @@
+{
+    "editor.wordWrapColumn": 100,
+    "editor.minimap.maxColumn": 100,
+    "github.copilot.chat.exploreAgent.enabled": false,
+    "workbench.browser.userAgent": "Mozilla/5.0 (Windows 98 SE2, am486, boot from MS-DOS) BananaTrident/637.35 (MSHTML, dislike Gecko) Chrome/150.0.7871.250 Safari/537.36",
+    "chat.agentsControl.enabled": "badge",
+    "chat.agentFilesLocations": {
+        ".vscode/agents": true
+    },
+    "chat.agentSkillsLocations": {
+        ".vscode/skills": true
+    },
+    "chat.useAgentsMdFile": true
+}
