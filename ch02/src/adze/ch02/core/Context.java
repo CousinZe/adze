@@ -14,12 +14,16 @@ import static adze.ann.Closed.Scope.GLOBAL;
 /// Type checking context.
 @PreferFactory("make")
 public final class Context {
+    public sealed interface LookupResult permits Entry, Builtin {
+        Term type();
+    }
+
     /// Variable's type and definition, if any.
     ///
     /// `value` is `null` for constants that were only declared (e.g., via postulating) and for
     /// locals introduced by binders, which makes them neutral.
     @PreferFactory("Context.register")
-    public record Entry(Term type, @Nullable Term value) {}
+    public record Entry(Term type, @Nullable Term value) implements LookupResult {}
 
     /// A builtin intrinsic: a constant whose value is computed by host code instead of being
     /// given by a definition.
@@ -39,7 +43,7 @@ public final class Context {
     /// - whenever {@link #reduce} returns a term, that term is well-typed in the same context and
     ///   definitionally equal to the original application.
     @PreferFactory("Context.register")
-    public interface Builtin {
+    public non-sealed interface Builtin extends LookupResult {
         /// The type of the builtin, which must be a well-formed, globally closed type.
         @Closed(GLOBAL) Term type();
 
@@ -66,16 +70,51 @@ public final class Context {
     ///
     /// @return the registered builtin, or `null` if no builtin with `name` is registered.
     /// @see register(String, Builtin)
+    /// @see expectBuiltin
     public @Nullable Builtin lookupBuiltin(String name) {
         return builtins.get(name);
+    }
+
+    /// Retrieves the builtin intrinsic with `name`, asserting that it is registered.
+    ///
+    /// @throws IllegalArgumentException when no builtin with `name` is registered.
+    /// @see register(String, Builtin)
+    /// @see lookupBuiltin(String)
+    public Builtin expectBuiltin(String name) {
+        @Nullable Builtin builtin = lookupBuiltin(name);
+        if (builtin == null) {
+            throw new IllegalArgumentException("Builtin not registered: " + name);
+        }
+        return builtin;
+    }
+
+    /// Retrieves the entry for a named variable, or `null` if it is not registered.
+    ///
+    /// @see expect
+    /// @see lookupConst(String)
+    /// @see lookupLocal(Term.Id)
+    public @Nullable Entry lookup(Term.NamedVar<?> var) {
+        return switch (var) {
+            case Term.Const konst -> lookupConst(konst.name());
+            case Term.Local local -> lookupLocal(local.id());
+        };
+    }
+
+    public @Nullable Entry lookupConst(String name) {
+        return consts.get(name);
+    }
+
+    public @Nullable Entry lookupLocal(Term.Id id) {
+        return locals.get(id);
     }
 
     /// Retrieves the entry for a named variable, asserting that it is registered.
     ///
     /// @throws IllegalArgumentException when the named variable is not registered.
+    /// @see lookup
     /// @see expectConst(String)
     /// @see expectLocal(Term.Id)
-    public Entry expect(Term.NamedVar var) {
+    public Entry expect(Term.NamedVar<?> var) {
         return switch (var) {
             case Term.Const konst -> expectConst(konst.name());
             case Term.Local local -> expectLocal(local.id());
@@ -86,7 +125,7 @@ public final class Context {
     ///
     /// @throws IllegalArgumentException when the constant with `name` is not registered.
     public Entry expectConst(String name) {
-        @Nullable Entry entry = consts.get(name);
+        @Nullable Entry entry = lookupConst(name);
         if (entry == null) {
             throw new IllegalArgumentException("Constant not registered: " + name);
         }
@@ -97,7 +136,7 @@ public final class Context {
     ///
     /// @throws IllegalArgumentException when the local variable with `id` is not registered.
     public Entry expectLocal(Term.Id id) {
-        @Nullable Entry entry = locals.get(id);
+        @Nullable Entry entry = lookupLocal(id);
         if (entry == null) {
             throw new IllegalArgumentException("Local variable not registered: " + id);
         }

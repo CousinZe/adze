@@ -54,14 +54,19 @@ public final class Elaborator {
 
         return switch (expr) {
             case Expr.Var(Token name) -> {
-                @Nullable Term.NamedVar namedVar = scope.lookup(name.lexeme());
+                @Nullable Term.NamedVar<?> namedVar = scope.lookup(name.lexeme());
                 if (namedVar == null) {
                     throw TypeError.make(name.loc(),
                                          "Variable used before definition: " + name.lexeme());
                 }
-                Context.Entry entry = cx.expect(namedVar);
-                yield InferResult.from(entry.type(),
-                                       entry.value() != null ? entry.value() : namedVar);
+
+                @Nullable Context.Entry entry = cx.lookup(namedVar);
+                if (entry != null) {
+                    yield InferResult.from(entry.type(), namedVar.updateLoc(name.loc()));
+                }
+
+                yield InferResult.from(cx.expectBuiltin(name.lexeme()).type(),
+                                       namedVar.updateLoc(name.loc()));
             }
             case Expr.Ann(Expr expr1, Expr ann, _) -> {
                 Term type = check(scope, cx, ann, Term.UNIV);
@@ -80,6 +85,7 @@ public final class Elaborator {
                 throw new UnsupportedOperationException();
             }
             case Expr.App(Expr func, ImmutableSeq<Argument> args) -> {
+                throw new UnsupportedOperationException();
             }
             case Expr.Univ(Token univ) -> InferResult.from(Term.UNIV, Term.univ(univ.loc()));
             case Expr.Hole _ -> throw TypeError.make(expr.loc(), "Hole not supported");

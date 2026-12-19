@@ -24,7 +24,9 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     ///
     /// Named variables are identified by their "name"s in locally nameless representation, and can
     /// enter contexts (and elaborator scopes).
-    sealed interface NamedVar extends Var permits Const, Local {}
+    sealed interface NamedVar<T extends NamedVar<T>> extends Var permits Const, Local {
+        T updateLoc(SourceLoc loc);
+    }
 
     /// A binder term binds a variable of specific type in its body.
     ///
@@ -69,7 +71,12 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
     /// default Java `record` contract, which compares all components.
     boolean equals(Object o);
 
-    record Const(String name, SourceLoc loc) implements NamedVar {
+    record Const(String name, SourceLoc loc) implements NamedVar<Const> {
+        @Override
+        public Const updateLoc(SourceLoc loc) {
+            return new Const(name, loc);
+        }
+
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append(name);
@@ -91,7 +98,12 @@ public sealed interface Term extends ILocated, ToString<List<String>> {
         }
     }
 
-    record Local(Id id, SourceLoc loc) implements NamedVar {
+    record Local(Id id, SourceLoc loc) implements NamedVar<Local> {
+        @Override
+        public Local updateLoc(SourceLoc loc) {
+            return new Local(id, loc);
+        }
+
         @Override
         public void toString(List<String> cx, StringBuilder sb) {
             sb.append(id);

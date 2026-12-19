@@ -39,9 +39,10 @@ public final class Builtins {
     public static final Term.Const REFL = konst("refl");
     public static final Term.Const NAT_ELIM = konst("nat_elim");
     public static final Term.Const VEC_ELIM = konst("vec_elim");
+    public static final Term.Const J = konst("J");
 
     public static final Collection<Term.Const> BUILTIN_CONSTANTS =
-        ImmutableSeq.of(NAT, ZERO, SUC, VEC, VNIL, VCONS, EQ, REFL, NAT_ELIM, VEC_ELIM);
+        ImmutableSeq.of(NAT, ZERO, SUC, VEC, VNIL, VCONS, EQ, REFL, NAT_ELIM, VEC_ELIM, J);
 
     private Builtins() {
         throw new AssertionError("No " + Builtins.class.getCanonicalName() + " instances");
