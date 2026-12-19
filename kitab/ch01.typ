@@ -1,4 +1,4 @@
-#import "template.typ": chapter
+#import "../template.typ": chapter
 
 #show: chapter
 
