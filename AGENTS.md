@@ -11,7 +11,7 @@ Adze ("Project-PL12") is a pedagogical dependently typed programming language (b
 
 - `common/` (`club.doki7.adze.common`): Shared frontend and foundation — lexer/parser (`parse`), surface AST (`syntax`), exceptions/diagnostics (`exc`), invariant annotations (`ann`), and utilities (`util`).
 - `ch01/`, `ch02/`, … (`club.doki7.adze.chXX`): Self-contained stage snapshots corresponding to chapters of the pedagogical progression. Each `chXX` module depends ONLY on `common` (never cross-depending on another `chYY` module) and implements a complete stage of the kernel (`core`) and elaborator (`elab`).
-- `<mod>/resc/`: Formal grammar and ML algebraic datatype blueprints (e.g. `common/resc/syntax.bnf`, `common/resc/syntax.ml`, `ch01/resc/ch01.ml`). When changing grammar productions or AST/`Term` shapes, keep these specification files synchronised, or explicitly flag the change to the user.
+- `<mod>/src/main/resources/resc/<mod>/`: Formal grammar and ML algebraic datatype blueprints (e.g. `common/src/main/resources/resc/common/syntax.bnf`, `common/src/main/resources/resc/common/syntax.ml`, `ch01/src/main/resources/resc/ch01/ch01.ml`). When changing grammar productions or AST/`Term` shapes, keep these specification files synchronised, or explicitly flag the change to the user.
 - `paper/` (`paper/dtlc.typ`, `paper/template.typ`): Companion Typst paper explaining the calculus and implementation. Consult it for design rationale if helpful, but do NOT modify `paper/` during code tasks unless explicitly requested.
 - `tools/`: Standalone local developer/LLM utilities (`forwarder`, `deepseek-search`). Out of scope — do NOT modify or index unless explicitly asked.
 
@@ -21,35 +21,25 @@ Adze ("Project-PL12") is a pedagogical dependently typed programming language (b
 
 - Requirements:
   + JDK >= 25
-  + Python >= 3.10+
-  + GNU Make >= 3.81
-  + POSIX-compliant shell with coreutils
-- Dependency management (`dependencies.py`): Run `python3 dependencies.py` to resolve Maven artefacts into `lib/<name>/` and regenerate `.idea/libraries/<name>.xml`.
-  + Never hand-edit `.idea/libraries/*.xml`.
-  + Never add or upgrade third-party dependencies in `dependencies.py` without explicit user approval.
+  + Apache Maven
+- Dependency management (`pom.xml`): Versions are managed in the root `pom.xml` (`<dependencyManagement>` and `<pluginManagement>`).
+  + Never add or upgrade third-party dependencies in `pom.xml` without explicit user approval.
 
 ### Validation Cadence
 
-- During editing: If JetBrains / IntelliJ IDEA MCP tools are connected, use IDE diagnostics to catch errors incrementally. Do not invoke `javac` or `make` after every single edit.
-- Upon completing edits: Use IntelliJ IDEA MCP `build_project` and `run_configuration` tool if available, and run `make compile && make test` (or `make test-<mod>`).
-- Javadoc validation: After substantial edits to `///` documentation comments, run `make doc`.
-- Windows CLI note: `Makefile` recipes assume a POSIX shell (`set -e`, `rm`, `cp`, `sed`). On Windows, invoke `make` under Git Bash / MSYS2 rather than bare `cmd`.
+- During editing: If JetBrains / IntelliJ IDEA MCP tools are connected, use IDE diagnostics to catch errors incrementally. Do not invoke `mvn` after every single edit.
+- Upon completing edits: Use IntelliJ IDEA MCP `build_project` and `run_configuration` tool if available, and run `mvn test` (or `mvn -pl <mod> test`).
 
 ## Project Layout
 
-- IntelliJ `packagePrefix` source layout (no `src/main/java/...` nesting):
-   + `common/main` and `common/test` carry `packagePrefix="club.doki7.adze"` — e.g. `common/main/parse/Parser.java` declares `package club.doki7.adze.parse;`.
-   + `chXX/main` and `chXX/test` carry `packagePrefix="club.doki7.adze.chXX"` — e.g. `ch01/main/core/Checker.java` declares `package club.doki7.adze.ch01.core;`.
-   + `module-info.java` sits directly at `<mod>/main/module-info.java`.
-- Patched-module JUnit 6 & JPMS reflection (`--add-opens` / `--add-reads`):
-   + Tests in `<mod>/test` have no `module-info.java`; they compile and execute inside the target module via `--patch-module` with `-ea` enabled (assertions actively guard structural AST invariants) and `--fail-if-no-tests`.
-   + `Makefile` auto-discovers test packages and injects `--add-opens` / `--add-reads` dynamically, whereas `.idea/runConfigurations/<mod>_tests.xml` hardcodes `VM_PARAMETERS`.
-   + Whenever you add tests in a new package or introduce `@ParameterizedTest`, update `.idea/runConfigurations/<mod>_tests.xml` to include `--add-opens` and `--add-reads` flags.
-- 4-way sync when adding a new module (`chXX`) or changing module dependencies:
-   + `<mod>/main/module-info.java`
-   + `.idea/modules/<mod>.iml` (and register new modules in `.idea/modules.xml`)
-   + `Makefile` (`MODULES`, `<mod>_JMOD`, `<mod>_PKG`, `<mod>_DEPS`, `<mod>_LIBS`)
-   + `.idea/runConfigurations/<mod>_tests.xml`
+- Standard Maven multi-module layout (keeping short module directory names `common`, `ch01`, `ch02` with `artifactId` `adze-<mod>`):
+   + `common/src/main/java` and `common/src/test/java` — root package `club.doki7.adze`, `module-info.java` at `common/src/main/java/module-info.java`.
+   + `chXX/src/main/java` and `chXX/src/test/java` — root package `club.doki7.adze.chXX`, `module-info.java` at `chXX/src/main/java/module-info.java`.
+   + Main/test resources sit under `<mod>/src/main/resources/resc/<mod>/` and `<mod>/src/test/resources/resc/<mod>/`.
+- When adding a new module (`chXX`) or changing module dependencies, keep in sync:
+   + `<mod>/src/main/java/module-info.java`
+   + `<mod>/pom.xml`
+   + Root `pom.xml` (`<modules>` and `<dependencyManagement>`)
 
 ## Core Architectural Invariants
 
