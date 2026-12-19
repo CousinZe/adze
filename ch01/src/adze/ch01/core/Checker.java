@@ -4,7 +4,6 @@ import adze.ann.Closed;
 import adze.exc.TypeError;
 import adze.util.Pair;
 import kala.collection.immutable.ImmutableSeq;
-import org.jetbrains.annotations.Nullable;
 
 import static adze.ann.Closed.Scope.GLOBAL;
 
@@ -163,7 +162,7 @@ public final class Checker {
             case Pair(Term.Bound _, _), Pair(_, Term.Bound _) ->
                 throw new IllegalArgumentException("Bound variable in @Closed term");
             case Pair(Term.Univ _, Term.Univ _) -> DefEq.YES;
-            case Pair(Term.NamedVar var1, Term.NamedVar var2) -> {
+            case Pair(Term.NamedVar<?> var1, Term.NamedVar<?> var2) -> {
                 yield DefEq.from(var1.equals(var2));
             }
             case Pair(Term.App(Term func1, ImmutableSeq<Term> spine1, _),

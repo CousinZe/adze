@@ -192,7 +192,7 @@ public final class Checker {
 
         return switch (Pair.of(term1, term2)) {
             case Pair(Term.Univ _, Term.Univ _) -> DefEq.YES;
-            case Pair(Term.NamedVar var1, Term.NamedVar var2) -> {
+            case Pair(Term.NamedVar<?> var1, Term.NamedVar<?> var2) -> {
                 yield DefEq.from(var1.equals(var2));
             }
             case Pair(Term.App(Term func1, ImmutableSeq<Term> spine1, _),
