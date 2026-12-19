@@ -213,7 +213,7 @@ public class CheckerTest {
     }
 
     static Context contextWithBuiltins() {
-        Context cx = context();
+        Context cx = Context.make();
         Builtins.install(cx);
         return cx;
     }

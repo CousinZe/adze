@@ -1,4 +1,4 @@
-#import "../template.typ": chapter
+#import "../kitab/libkitab.typ": chapter
 
 #show: chapter
 
@@ -7,8 +7,6 @@
 #linebreak()
 
 == The language
-
-// TODO: here we'll briefly introduce the language
 
 === Core syntax
 
