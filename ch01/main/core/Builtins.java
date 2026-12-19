@@ -25,6 +25,9 @@ public final class Builtins {
             .register("J", EqElim.J);
     }
 
+    public static final SourceLoc LOC = SourceLoc.of("<builtins>", 1, 1, 1);
+    public static final Term.Univ UNIV = Term.univ(LOC);
+
     public static final Term.Const NAT = konst("Nat");
     public static final Term.Const ZERO = konst("zero");
     public static final Term.Const SUC = konst("suc");
@@ -55,9 +58,6 @@ public final class Builtins {
     private static Term pi(String name, Term type, Term body) {
         return Term.pi(name, type, body, LOC);
     }
-
-    private static final SourceLoc LOC = SourceLoc.of("<builtins>", 0, 1, 1);
-    private static final Term.Univ UNIV = Term.univ(LOC);
 
     /// Type of natural number `Nat`.
     ///
