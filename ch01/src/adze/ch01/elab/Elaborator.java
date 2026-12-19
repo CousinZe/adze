@@ -47,7 +47,7 @@ public final class Elaborator {
         }
     }
 
-    public static InferResult infer(Scope<?> scope, Context cx, Expr expr) throws TypeError {
+    private static InferResult infer(Scope<?> scope, Context cx, Expr expr) throws TypeError {
         while (expr instanceof Expr.Paren(Expr expr1, _, _)) {
             expr = expr1;
         }
@@ -87,7 +87,7 @@ public final class Elaborator {
         };
     }
 
-    public static Term check(Scope<?> scope, Context cx, Expr expr, Term expected)
+    private static Term check(Scope<?> scope, Context cx, Expr expr, Term expected)
         throws TypeError
     {
         InferResult result = infer(scope, cx, expr);
