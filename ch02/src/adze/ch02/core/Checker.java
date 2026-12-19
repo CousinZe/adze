@@ -4,7 +4,6 @@ import adze.ann.Closed;
 import adze.exc.TypeError;
 import adze.util.Pair;
 import kala.collection.immutable.ImmutableSeq;
-import org.jetbrains.annotations.Nullable;
 
 import static adze.ann.Closed.Scope.GLOBAL;
 
@@ -78,14 +77,7 @@ public final class Checker {
             // name : A ∈ Γ    If the context binds name with type A,
             // ------------    ---------------------------------------
             // Γ ⊢ name ⇒ A    then the type of name is inferred as A.
-            case Term.Const(String name, _) -> {
-                @Nullable Context.Builtin builtin = cx.lookupBuiltin(name);
-                if (builtin != null) {
-                    yield builtin.type();
-                }
-                yield cx.expectConst(name).type();
-            }
-            case Term.Local(Term.Id id, _) -> cx.expectLocal(id).type();
+            case Term.NamedVar<?> var -> cx.expect(var).type();
 
             // ?m : A ∈ M    If the meta context binds ?m with type A,
             // ----------    --------------------------------------

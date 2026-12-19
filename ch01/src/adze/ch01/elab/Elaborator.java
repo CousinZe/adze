@@ -59,14 +59,7 @@ public final class Elaborator {
                     throw TypeError.make(name.loc(),
                                          "Variable used before definition: " + name.lexeme());
                 }
-
-                @Nullable Context.Entry entry = cx.lookup(namedVar);
-                if (entry != null) {
-                    yield InferResult.from(entry.type(), namedVar.updateLoc(name.loc()));
-                }
-
-                yield InferResult.from(cx.expectBuiltin(name.lexeme()).type(),
-                                       namedVar.updateLoc(name.loc()));
+                yield InferResult.from(cx.expect(namedVar).type(), namedVar.updateLoc(name.loc()));
             }
             case Expr.Ann(Expr expr1, Expr ann, _) -> {
                 Term type = check(scope, cx, ann, Term.UNIV);

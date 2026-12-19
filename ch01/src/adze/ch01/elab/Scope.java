@@ -9,12 +9,12 @@ import java.util.HashMap;
 
 
 @PreferFactory({"create", "enter"})
-public sealed interface Scope<T extends Term.NamedVar> {
+public sealed interface Scope<T extends Term.NamedVar<T>> {
     String name();
 
     Root root();
 
-    @Nullable Term.NamedVar lookup(String name);
+    @Nullable Term.NamedVar<?> lookup(String name);
 
     @Nullable T lookupLocal(String name);
 
@@ -32,7 +32,7 @@ public sealed interface Scope<T extends Term.NamedVar> {
         }
 
         @Override
-        public @Nullable Term.NamedVar lookup(String name) {
+        public @Nullable Term.NamedVar<?> lookup(String name) {
             return lookupLocal(name);
         }
 
@@ -56,7 +56,7 @@ public sealed interface Scope<T extends Term.NamedVar> {
         implements Scope<Term.Local>
     {
         @Override
-        public @Nullable Term.NamedVar lookup(String name) {
+        public @Nullable Term.NamedVar<?> lookup(String name) {
             Term.Local local = lookupLocal(name);
             if (local != null) {
                 return local;

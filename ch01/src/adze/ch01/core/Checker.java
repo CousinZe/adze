@@ -72,14 +72,7 @@ public final class Checker {
             // name : A ∈ Γ    If the context binds name with type A,
             // ------------    ---------------------------------------
             // Γ ⊢ name ⇒ A    then the type of name is inferred as A.
-            case Term.Const(String name, _) -> {
-                @Nullable Context.Builtin builtin = cx.lookupBuiltin(name);
-                if (builtin != null) {
-                    yield builtin.type();
-                }
-                yield cx.expectConst(name).type();
-            }
-            case Term.Local(Term.Id id, _) -> cx.expectLocal(id).type();
+            case Term.NamedVar<?> var -> cx.expect(var).type();
 
             // Γ ⊢ f ⇒ ∀(x : A). B      (1) If f is inferred to have type ∀(x : A). B,
             // Γ ⊢ a ⇐ A                (2) and a can be checked against A,

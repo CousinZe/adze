@@ -18,18 +18,11 @@ final class NormalForm {
     static @Closed Term nf(Context cx, @Closed Term term) {
         return switch (term) {
             case Term.Univ _ -> term;
-            case Term.NamedVar var -> {
-                if (var instanceof Term.Const(String name, _) && cx.lookupBuiltin(name) != null) {
-                    yield term;
-                }
-
-                Context.Entry entry = cx.expect(var);
-                if (entry.value() == null) {
-                    yield term;
-                } else {
-                    yield nf(cx, entry.value());
-                }
-            }
+            case Term.NamedVar<?> var -> switch (cx.expect(var)) {
+                case Context.Builtin _ -> var;
+                case Context.Entry entry ->
+                    entry.value() instanceof Term term1 ? nf(cx, term1) : var;
+            };
             case Term.Bound _ ->
                 throw new IllegalArgumentException("Bound variable in @Closed term: " + term);
             case Term.App(Term func, ImmutableSeq<Term> args, SourceLoc loc) -> {
@@ -42,7 +35,7 @@ final class NormalForm {
                         index++;
                     }
                     else if (iter instanceof Term.Const konst
-                             && cx.lookupBuiltin(konst.name()) instanceof Context.Builtin builtin) {
+                             && cx.lookup(konst) instanceof Context.Builtin builtin) {
                         if (builtin.arity() > newArgs.size() - index) {
                             break;
                         }
