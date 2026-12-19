@@ -36,10 +36,13 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <!--
-                        Actually Maven doesn't need this flag, but JetBrains IDEA does.
+                        Actually Maven doesn't need these flags, but JetBrains IDEA does.
                         What JetBrains "idea".
                     -->
-                    <argLine>--add-reads adze.ch01=org.junit.jupiter.api</argLine>
+                    <argLine>
+                        --add-opens adze.ch01/adze.ch01.core=org.junit.platform.commons
+                        --add-reads adze.ch01=org.junit.jupiter.api
+                    </argLine>
                 </configuration>
             </plugin>
         </plugins>

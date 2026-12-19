@@ -43,7 +43,7 @@ public final class Elaborator {
     }
 
     public static Term check(Scope<?> scope, Context cx, Expr expr, Term type) throws TypeError {
-
+        throw new UnsupportedOperationException("Not implemented yet");
     }
 
     private Elaborator() {
