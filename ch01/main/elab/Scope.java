@@ -1,13 +1,14 @@
 package club.doki7.adze.ch01.elab;
 
 import club.doki7.adze.ann.PreferFactory;
+import club.doki7.adze.ch01.core.Builtins;
 import club.doki7.adze.ch01.core.Term;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 
 
-@PreferFactory({"root", "enter"})
+@PreferFactory({"create", "enter"})
 public sealed interface Scope<T extends Term.NamedVar> {
     String name();
 
@@ -80,10 +81,16 @@ public sealed interface Scope<T extends Term.NamedVar> {
     }
 
     default Local enter(String name) {
-        return new Local(name, root(), this, new HashMap<>());
+        return new Local(name, this.root(), this, new HashMap<>());
     }
 
-    static Root root(String name) {
+    static Root create() {
         return new Root(new HashMap<>());
+    }
+
+    static void installBuiltins(Root root) {
+        for (Term.Const c : Builtins.BUILTIN_CONSTANTS) {
+            root.insert(c.name(), c);
+        }
     }
 }

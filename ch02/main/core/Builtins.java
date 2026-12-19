@@ -2,6 +2,7 @@ package club.doki7.adze.ch02.core;
 
 import club.doki7.adze.ann.Closed;
 import club.doki7.adze.util.SourceLoc;
+import kala.collection.Collection;
 import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,6 +26,9 @@ public final class Builtins {
             .register("J", EqElim.J);
     }
 
+    public static final SourceLoc LOC = SourceLoc.of("<builtins>", 0, 1, 1);
+    public static final Term.Univ UNIV = Term.univ(LOC);
+
     public static final Term.Const NAT = konst("Nat");
     public static final Term.Const ZERO = konst("zero");
     public static final Term.Const SUC = konst("suc");
@@ -35,6 +39,9 @@ public final class Builtins {
     public static final Term.Const REFL = konst("refl");
     public static final Term.Const NAT_ELIM = konst("nat_elim");
     public static final Term.Const VEC_ELIM = konst("vec_elim");
+
+    public static final Collection<Term.Const> BUILTIN_CONSTANTS =
+        ImmutableSeq.of(NAT, ZERO, SUC, VEC, VNIL, VCONS, EQ, REFL, NAT_ELIM, VEC_ELIM);
 
     private Builtins() {
         throw new AssertionError("No " + Builtins.class.getCanonicalName() + " instances");
@@ -55,9 +62,6 @@ public final class Builtins {
     private static Term pi(String name, Term type, Term body) {
         return Term.pi(name, type, body, LOC);
     }
-
-    private static final SourceLoc LOC = SourceLoc.of("<builtins>", 0, 1, 1);
-    private static final Term.Univ UNIV = Term.univ(LOC);
 
     /// Type of natural number `Nat`.
     ///

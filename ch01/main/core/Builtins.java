@@ -2,6 +2,7 @@ package club.doki7.adze.ch01.core;
 
 import club.doki7.adze.ann.Closed;
 import club.doki7.adze.util.SourceLoc;
+import kala.collection.Collection;
 import kala.collection.immutable.ImmutableSeq;
 import org.jetbrains.annotations.Nullable;
 
@@ -38,6 +39,9 @@ public final class Builtins {
     public static final Term.Const REFL = konst("refl");
     public static final Term.Const NAT_ELIM = konst("nat_elim");
     public static final Term.Const VEC_ELIM = konst("vec_elim");
+
+    public static final Collection<Term.Const> BUILTIN_CONSTANTS =
+        ImmutableSeq.of(NAT, ZERO, SUC, VEC, VNIL, VCONS, EQ, REFL, NAT_ELIM, VEC_ELIM);
 
     private Builtins() {
         throw new AssertionError("No " + Builtins.class.getCanonicalName() + " instances");
